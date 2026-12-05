@@ -1143,3 +1143,28 @@ a.home-strip-item:hover { background:var(--accent); }
 .all-months-search a span:first-child { display:flex; flex-direction:column; min-width:0; }
 .all-months-search a b { font-weight:550; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .all-months-search small { color:var(--muted-foreground); font-size:12px; }
+
+/* Monthly review: six-month trend and close-the-month checklist. */
+.trend-chart { margin:0 0 16px; }
+.trend-chart h2, .month-close h2 { font-size:16px; font-weight:600; }
+.trend-chart-canvas { position:relative; height:240px; margin-top:12px; }
+.month-close { margin-bottom:16px; }
+.month-close-heading { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:8px; }
+.month-close ul { display:flex; flex-direction:column; }
+.month-close li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px; align-items:center; min-height:52px; padding:8px 0; border-top:1px solid var(--border); }
+.month-close li span:not(.sr-only) { display:flex; flex-direction:column; }
+.month-close li small { color:var(--muted-foreground); font-size:12px; }
+.month-close li.done svg { color:var(--income, #21786d); }
+.month-close li.done b { font-weight:500; color:var(--muted-foreground); }
+
+/* Plan → Cards: one statement-style card per credit card. */
+.card-statement { margin-bottom:16px; }
+.card-statement-heading { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
+.card-statement-heading h2 { font-size:16px; font-weight:600; }
+.card-statement-totals { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:12px 0; }
+.card-statement-totals dt { color:var(--muted-foreground); font-size:12px; }
+.card-statement-totals dd { font-size:15px; }
+.card-statement-items li { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-top:1px solid var(--border); }
+.card-statement-items li span:first-child { display:flex; flex-direction:column; min-width:0; }
+.card-statement-items small { color:var(--muted-foreground); font-size:12px; }
+@media(max-width:640px) { .card-statement-totals { grid-template-columns:repeat(2,minmax(0,1fr)); } }

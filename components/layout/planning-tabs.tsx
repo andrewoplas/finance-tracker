@@ -10,6 +10,7 @@ export function PlanningTabs({ demo = false }: { demo?: boolean }) {
     ...(!demo ? [{ label: 'Budgets', href: `${base}/budgets${suffix}`, active: path.endsWith('/budgets') }] : []),
     { label: 'Installments', href: `${base}/plans${suffix}`, active: path.endsWith('/plans') },
     ...(!demo ? [{ label: 'Recurring', href: `${base}/recurring${suffix}`, active: path.endsWith('/recurring') }] : []),
+    ...(!demo ? [{ label: 'Cards', href: `${base}/cards${suffix}`, active: path.endsWith('/cards') }] : []),
   ];
   return <nav className="workspace-tabs destination-tabs" aria-label="Planning sections">{links.map(link => <MonthlyLink key={link.label} href={link.href} aria-current={link.active ? 'page' : undefined}>{link.label}</MonthlyLink>)}</nav>;
 }

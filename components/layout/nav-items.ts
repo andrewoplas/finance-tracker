@@ -11,7 +11,7 @@ export function navPlaces({ pathname, view, month, demo = false }: { pathname: s
   return [
     { name: 'Home', href: `${base}?${monthParam}view=overview`, icon: Home, active: onBase && (!view || view === 'overview') },
     { name: 'Activity', href: `${base}?${monthParam}view=transactions`, icon: ArrowLeftRight, active: (onBase && view === 'transactions') || pathname === `${base}/inbox` },
-    { name: 'Plan', href: `${base}?${monthParam}view=analysis`, icon: Target, active: (onBase && view === 'analysis') || ['plans', 'budgets', 'recurring'].some(p => pathname === `${base}/${p}`) },
+    { name: 'Plan', href: `${base}?${monthParam}view=analysis`, icon: Target, active: (onBase && view === 'analysis') || ['plans', 'budgets', 'recurring', 'cards'].some(p => pathname === `${base}/${p}`) },
     { name: 'Review', href: demo ? `${base}?${monthParam}view=reflection` : `/dashboard/reports${month ? `?month=${month}` : ''}`, icon: BarChart3, active: pathname.endsWith('/reports') || (onBase && view === 'reflection') },
   ];
 }

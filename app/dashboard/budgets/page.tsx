@@ -4,6 +4,8 @@ import { PageHeading } from '@/components/layout/page-heading'
 import { BudgetList } from '@/components/budgets/budget-list'
 import { AddBudgetButton } from '@/components/budgets/add-budget-button'
 import { redirect } from 'next/navigation'
+import { spentByCategory } from '@/lib/finance/budget'
+import { manilaToday, type LedgerEntry } from '@/lib/finance/core'
 
 export default async function BudgetsPage() {
   const supabase = await createClient()
@@ -19,32 +21,24 @@ export default async function BudgetsPage() {
     `)
     .eq('user_id', user.id)
 
-  // Get current month expenses by category
-  const startOfMonth = new Date()
-  startOfMonth.setDate(1)
-  startOfMonth.setHours(0, 0, 0, 0)
-
-  const { data: transactions } = await supabase
-    .from('transactions')
-    .select('category_id, amount')
+  // Same calculation as the Overview spending plan: this Manila report month,
+  // including card installments billed this month.
+  const month = manilaToday().slice(0, 7)
+  const { data: rows } = await supabase
+    .from('finance_report_rows')
+    .select('entry')
     .eq('user_id', user.id)
-    .eq('type', 'expense')
-    .gte('date', startOfMonth.toISOString().split('T')[0])
-
-  // Calculate spent per category
-  const spentByCategory: Record<string, number> = {}
-  transactions?.forEach((t) => {
-    if (t.category_id) {
-      spentByCategory[t.category_id] = (spentByCategory[t.category_id] || 0) + Number(t.amount)
-    }
-  })
+    .eq('report_month', month)
+    .limit(1001)
+  const spentCents = spentByCategory((rows ?? []).map(row => row.entry as unknown as LedgerEntry), month)
+  const spent = Object.fromEntries([...spentCents].map(([id, cents]) => [id, cents / 100]))
 
   return (
     <div className="brand-page space-y-6">
       <PlanningTabs />
       <PageHeading title="Budgets" description="Set a spending limit for each category and see how the month is going." action={<AddBudgetButton />} />
 
-      <BudgetList budgets={budgets || []} spentByCategory={spentByCategory} />
+      <BudgetList budgets={budgets || []} spentByCategory={spent} />
     </div>
   )
 }

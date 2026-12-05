@@ -9,11 +9,11 @@ import {
   entrySchema,
   manilaToday,
   monthOnly,
-  minor,
   decimal,
   ledgerRow,
   type LedgerEntry,
 } from "@/lib/finance/core";
+import { monthlyLimits } from "@/lib/finance/budget";
 
 export default async function DashboardPage({
   searchParams,
@@ -153,17 +153,10 @@ export default async function DashboardPage({
       revision: t.revision,
     })) as LedgerEntry[];
     data.transactionCategories = categories.data;
+    const limits = monthlyLimits(budgets.data, month);
     data.categories = categories.data.filter(c => c.type === "expense").map((c) => ({
       ...c,
-      amount: decimal(
-        budgets.data
-          .filter(
-            (b) =>
-              b.category_id === c.id &&
-              (!b.start_date || b.start_date <= `${month}-01`),
-          )
-          .reduce((n, b) => n + minor(String(b.amount)), 0),
-      ),
+      amount: decimal(limits.get(c.id) ?? 0),
     }));
     data.reportEntries = reporting.data!.map((r) => r.entry) as LedgerEntry[];
     data.accounts = accounts.data.map(({ id, name }) => ({ id, name }));

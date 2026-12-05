@@ -28,6 +28,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { spentByCategory } from "@/lib/finance/budget";
 
 export type OverviewData = {
   netWorth?: NetWorth;
@@ -109,11 +110,10 @@ export function MonthlyOverview({
   const reportEntries = data.reportEntries ?? entries;
   const budget = data.categories.reduce((n, c) => n + minor(c.amount), 0);
   const pending = entries.filter((t) => t.review_status === "pending");
+  const spentCents = spentByCategory(reportEntries, month);
   const spendingCategories = data.categories.map((c) => ({
     ...c,
-    spent: reportEntries
-      .filter((t) => t.type === "expense" && t.category_id === c.id)
-      .reduce((n, t) => n + minor(t.amount), 0),
+    spent: spentCents.get(c.id) ?? 0,
   }));
   const base = demo ? "/demo" : "/dashboard";
   async function savePlan() {

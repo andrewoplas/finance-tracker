@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Zap } from 'lucide-react'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
+import { savedWithUndo } from '@/lib/finance/undo'
 import { toast } from 'sonner'
 
 interface FrequentTransaction {
@@ -42,19 +42,10 @@ export function QuickActions({ frequentTransactions, historyLabel = 'Based on yo
     setLoading(key)
 
     try {
-      const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-
-      if (!user) {
-        toast.error('Not authenticated')
-        return
-      }
-
       // Insert the transaction with today's date
       const today = manilaToday()
-      
-      const { error } = await createEntries({
-        user_id: user.id,
+
+      const { error, result } = await createEntries({
         description: tx.description,
         amount: tx.amount,
         type: tx.type,
@@ -65,7 +56,7 @@ export function QuickActions({ frequentTransactions, historyLabel = 'Based on yo
 
       if (error) throw error
 
-      toast.success(`Logged: ${tx.description} ₱${tx.amount.toFixed(2)}`)
+      savedWithUndo(`Logged: ${tx.description} ₱${tx.amount.toFixed(2)}`, result, () => router.refresh())
       router.refresh()
     } catch {
       toast.error('Failed to log transaction')

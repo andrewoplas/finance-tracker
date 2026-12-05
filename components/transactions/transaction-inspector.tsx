@@ -29,7 +29,8 @@ export function TransactionInspector({
   entry: LedgerEntry;
   categories: { id: string; name: string; type?: string }[];
   demo: boolean;
-  onSaved: (entry: LedgerEntry | null) => void;
+  /** `created` is the raw create result, so callers can offer Undo. */
+  onSaved: (entry: LedgerEntry | null, created?: unknown) => void;
   onCancel?: () => void;
 }) {
   const formId = useId();
@@ -69,7 +70,7 @@ export function TransactionInspector({
         entry: parsed,
       });
       if (response.error) throw response.error;
-      if (creating) { onSaved(null); return; }
+      if (creating) { onSaved(null, response.result); return; }
       const result = response.result as { revision: number };
       onSaved({ ...parsed, id, revision: result.revision });
     } catch (e) {

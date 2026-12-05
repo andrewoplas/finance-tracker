@@ -17,7 +17,9 @@ Live: <https://finance.andrewoplas.com> · Synthetic demo (no login): `/demo`
 
 - **App** at `/dashboard`.
 - **ChatGPT expense logging** through a private GPT with two Actions:
-  [docs/CHATGPT.md](docs/CHATGPT.md). Needs the caller API key.
+  [docs/CHATGPT.md](docs/CHATGPT.md).
+- **Quick entry** in the app's "+" sheet uses the same SQL shorthand parser
+  (needs migration `20261206000000_session_quick_log_preview.sql`).
 - **Local agent skill** `finance-quick-log` (`.agents/skills/finance-quick-log/`).
 - **Card SMS ingestion**: [docs/INGESTION.md](docs/INGESTION.md) and
   [docs/AI-SMS-ENDPOINT.md](docs/AI-SMS-ENDPOINT.md).
@@ -39,6 +41,8 @@ database is needed.
 
 Migrations live in `supabase/migrations/` and are applied to the live
 project by hand, after review. Never edit an applied migration; add a new one.
+After adding one, run `npm run db:types` to regenerate `types/supabase.ts`
+(a test fails while it is stale).
 
 ## Docs and history
 

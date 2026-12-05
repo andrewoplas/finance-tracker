@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Token-free expense preview/commit. Financial intent is interpreted by the skill."""
+"""Expense preview/commit with the shared caller key. Financial intent is interpreted by the skill."""
 import datetime as dt
 from decimal import Decimal
 import json
@@ -16,6 +16,15 @@ import urllib.error
 import urllib.request
 
 ORIGIN = 'https://finance.andrewoplas.com'
+KEY_FILE = Path.home() / '.config' / 'finance-tracker' / 'dot-caller-key'
+
+
+def caller_key():
+    """Shared caller key: FINANCE_DOT_CALLER_KEY, else the private key file."""
+    key = os.environ.get('FINANCE_DOT_CALLER_KEY', '').strip()
+    if not key and KEY_FILE.is_file():
+        key = KEY_FILE.read_text().strip()
+    return key
 
 
 def prepare(payload, now=None):
@@ -64,9 +73,13 @@ def validate_retry(value):
         raise ValueError('Invalid retry text or digest')
 
 
-def call(mode, payload, opener=None):
+def call(mode, payload, opener=None, key=None):
+    headers = {'Content-Type': 'application/json'}
+    key = caller_key() if key is None else key
+    if key:
+        headers['Authorization'] = 'Bearer ' + key
     request = urllib.request.Request(ORIGIN + '/api/v1/chatgpt/' + mode,
-        data=json.dumps(payload).encode(), method='POST', headers={'Content-Type': 'application/json'})
+        data=json.dumps(payload).encode(), method='POST', headers=headers)
     cafile = os.environ.get('SSL_CERT_FILE')
     if not cafile and sys.platform == 'darwin' and Path('/etc/ssl/cert.pem').is_file():
         cafile = '/etc/ssl/cert.pem'
@@ -86,17 +99,18 @@ def call(mode, payload, opener=None):
                 code = ': ' + candidate
         except (ValueError, AttributeError):
             pass
-        raise ValueError(f'HTTP {error.code}{code}; no confirmed save. Preserve the commit retry object') from None
+        hint = f'. Set FINANCE_DOT_CALLER_KEY or {KEY_FILE}' if error.code == 401 else ''
+        raise ValueError(f'HTTP {error.code}{code}; no confirmed save. Preserve the commit retry object{hint}') from None
     except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
         raise ValueError('Connection/response failed; outcome unconfirmed. Retry the identical commit object once') from None
 
 
-def run(mode, payload, opener=None, now=None):
+def run(mode, payload, opener=None, now=None, key=None):
     if mode == 'prepare':
         return prepare(payload, now)
     if mode == 'preview':
         body = prepare(payload, now)
-        result = call(mode, body, opener)
+        result = call(mode, body, opener, key)
         if not isinstance(result, dict):
             raise ValueError('Invalid preview; do not commit')
         retry = result.get('retry')
@@ -110,7 +124,7 @@ def run(mode, payload, opener=None, now=None):
     if mode != 'commit':
         raise ValueError('Use status, prepare, preview, or commit')
     validate_retry(payload)
-    result = call(mode, payload, opener)
+    result = call(mode, payload, opener, key)
     try:
         uuid.UUID(result['id'])
         if not isinstance(result['duplicate'], bool):
@@ -130,7 +144,7 @@ def main():
     mode = sys.argv[1] if len(sys.argv) == 2 else ''
     try:
         if mode == 'status':
-            print(json.dumps({'origin': ORIGIN, 'bearer_required': False, 'live_verified': False}))
+            print(json.dumps({'origin': ORIGIN, 'bearer_required': True, 'caller_key_configured': bool(caller_key()), 'live_verified': False}))
             return 0
         raw = sys.stdin.buffer.read(4097)
         if len(raw) > 4096:

@@ -1,11 +1,11 @@
 ---
 name: finance-quick-log
-description: Parse and save explicitly requested personal PHP expenses in Drew's Finance Tracker, including shorthand like "exp chosun 1100 today", "exp lunch 250 yesterday", or "log coffee 150 Cash". Default to Cash, resolve Manila dates, and use token-free HTTP preview and commit. Examples and setup requests never authorize a save.
+description: Parse and save explicitly requested personal PHP expenses in Drew's Finance Tracker, including shorthand like "exp chosun 1100 today", "exp lunch 250 yesterday", or "log coffee 150 Cash". Default to Cash, resolve Manila dates, and use the keyed HTTP preview and commit. Examples and setup requests never authorize a save.
 ---
 
 # Log a personal expense
 
-Use `scripts/dot_expense.py` relative to this skill folder with Python 3.9+. It uses the fixed production HTTPS origin and needs no caller token, environment file, MCP connection, or login. Do not use the legacy `scripts/quick_log.py`: it targets the separate authenticated generic API.
+Use `scripts/dot_expense.py` relative to this skill folder with Python 3.9+. It uses the fixed production HTTPS origin and sends the shared caller key from `FINANCE_DOT_CALLER_KEY` or `~/.config/finance-tracker/dot-caller-key`. It needs no MCP connection or login. Never print the key. Do not use the legacy `scripts/quick_log.py`: it targets the separate authenticated generic API.
 
 ## Interpret the request
 
@@ -33,7 +33,7 @@ Pass JSON through stdin with a quoted heredoc or a tool's structured input, neve
 
 2. Inspect the response: `persisted:false`, amount, description, date, account in `summary`, category and tags. Compare amount/account/date with the request. If anything differs or an explicit selector is unresolved, clarify and do not commit. For the shorthand above, the intended purchase is **Chosun, PHP 1,100, Manila today, Cash**.
 
-3. For an actual authorized expense whose preview matches, pass **only the exact server-returned `retry` object** unchanged to `python3 <skill-root>/scripts/dot_expense.py commit`. Do not reconstruct it, assign a UUID, add fields, or use a bearer header. Keep the object until the outcome is confirmed. A matching preview needs no additional user confirmation.
+3. For an actual authorized expense whose preview matches, pass **only the exact server-returned `retry` object** unchanged to `python3 <skill-root>/scripts/dot_expense.py commit`. Do not reconstruct it, assign a UUID, or add fields; the helper adds the caller key header itself. Keep the object until the outcome is confirmed. A matching preview needs no additional user confirmation.
 
 4. A timeout, malformed response, or unknown commit outcome requires one retry with the identical object. Never obtain a new preview/UUID to recover an uncertain save. If still unknown, stop and report unconfirmed. For a known rejected request, see [API reference](references/api.md).
 

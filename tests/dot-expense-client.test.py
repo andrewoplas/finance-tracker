@@ -16,6 +16,7 @@ NOW = dt.datetime(2026, 10, 10, 16, 30, tzinfo=dt.timezone.utc)
 INPUT = {'description': 'chosun', 'amount': '1100', 'date': 'today'}
 ID = '10000000-0000-4000-8000-000000000001'
 TX = '10000000-0000-4000-8000-000000000002'
+KEY = 'k' * 64
 
 
 class Opener:
@@ -61,18 +62,23 @@ class Tests(unittest.TestCase):
                 client.run('preview', {**INPUT, **bad}, opener, NOW)
             self.assertEqual(opener.requests, [])
 
-    def test_header_free_flow_and_identical_retry(self):
+    def test_bearer_flow_and_identical_retry(self):
         opener = Opener()
-        preview = client.run('preview', INPUT, opener, NOW)
-        receipt = client.run('commit', preview['retry'], opener)
-        repeated = client.run('commit', preview['retry'], opener)
+        preview = client.run('preview', INPUT, opener, NOW, key=KEY)
+        receipt = client.run('commit', preview['retry'], opener, key=KEY)
+        repeated = client.run('commit', preview['retry'], opener, key=KEY)
         self.assertTrue(receipt['persisted'])
         self.assertEqual(receipt['transaction_id'], repeated['transaction_id'])
         self.assertTrue(repeated['duplicate'])
         self.assertEqual(opener.requests[1].data, opener.requests[2].data)
         for request in opener.requests:
-            self.assertEqual(dict(request.header_items()), {'Content-type': 'application/json'})
+            self.assertEqual(dict(request.header_items()), {'Content-type': 'application/json', 'Authorization': 'Bearer ' + KEY})
             self.assertTrue(request.full_url.startswith(client.ORIGIN + '/api/v1/chatgpt/'))
+
+    def test_missing_key_sends_no_authorization(self):
+        opener = Opener()
+        client.run('preview', INPUT, opener, NOW, key='')
+        self.assertNotIn('Authorization', dict(opener.requests[0].header_items()))
 
     def test_pending_is_not_saved(self):
         opener = Opener(status='needs_review')

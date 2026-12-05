@@ -936,7 +936,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible { outline:2px solid v
  .transaction-filter-summary dl>div { flex-direction:column; gap:4px; }
  .transaction-filter-summary dd { font-size:12px; overflow-wrap:anywhere; }
  .mobile-tabbar { padding-inline:8px; gap:0; }
- .mobile-tabbar>a { font-size:9px; }
+ .mobile-tabbar>a { font-size:12px; }
  .mobile-add { width:40px; height:40px; margin-left:2px; }
 }
 

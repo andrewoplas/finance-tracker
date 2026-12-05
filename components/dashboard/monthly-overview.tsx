@@ -216,7 +216,7 @@ export function MonthlyOverview({
               const body = <><span className="home-strip-label">Net worth</span><b>{value}</b><small>{worth?.status === "ready" ? `Across ${worth.accountCount} ${worth.accountCount === 1 ? "account" : "accounts"}` : "Open Accounts"}</small></>;
               return demo ? <div className="home-strip-item">{body}</div> : <Link className="home-strip-item" href="/dashboard/accounts">{body}<ChevronRight size={16} aria-hidden="true" /></Link>;
             })()}
-            <Link className="home-strip-item" href={`${base}/inbox`}>
+            <Link className="home-strip-item" href={`${base}/inbox?month=${month}`}>
               <span className="home-strip-label">To review</span>
               <b>{data.reviewCount == null ? "View" : data.reviewCount}</b>
               <small>SMS and quick-log items</small>

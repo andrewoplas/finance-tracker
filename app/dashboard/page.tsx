@@ -51,7 +51,7 @@ export default async function DashboardPage({
           return { rows: (result.data ?? []).map(row => row.entry) as LedgerEntry[], count: result.count, error: !!result.error };
         }),
         db.from("transactions").select("*").eq("user_id", user.id)
-          .gte("report_month", `${year}-01`).lte("report_month", `${year}-12`).is("reversed_at", null)
+          .gte("report_month", `${year}-01`).lte("report_month", `${year}-12`)
           .order("date", { ascending: false }).order("time", { ascending: false, nullsFirst: false }).order("id").limit(5),
         db.from("tags").select("id,name").eq("user_id", user.id).limit(501),
       ]);

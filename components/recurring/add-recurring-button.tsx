@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/select'
 import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
-import { Account, Category, TransactionType, RecurringTransaction } from '@/types/database'
+import { Account, Category, RecurringTransaction } from '@/types/database'
 import { useRouter } from 'next/navigation'
 import { saveRecord } from '@/lib/finance/records-client'
 
@@ -32,7 +32,7 @@ export function AddRecurringButton() {
   const [accounts, setAccounts] = useState<Account[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   
-  const [type, setType] = useState<TransactionType>('expense')
+  const [type, setType] = useState<'income' | 'expense'>('expense')
   const [accountId, setAccountId] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [amount, setAmount] = useState('')
@@ -120,7 +120,7 @@ export function AddRecurringButton() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Type Toggle */}
           <div className="flex gap-2">
-            {(['expense', 'income'] as TransactionType[]).map((t) => (
+            {(['expense', 'income'] as const).map((t) => (
               <Button
                 key={t}
                 type="button"

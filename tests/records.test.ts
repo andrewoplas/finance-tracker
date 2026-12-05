@@ -28,6 +28,7 @@ test('record input keeps money as exact decimal strings and rejects loose number
   }
   assert.equal(recordInput.safeParse({ op: 'account.create', name: 'Card', type: 'credit-card', opening_balance: '-1500.25' }).success, true);
   assert.equal(recordInput.safeParse({ op: 'account.create', name: 'Card', type: 'credit-card', opening_balance: null, user_id: other }).success, false, 'owner cannot be supplied');
+  assert.equal(recordInput.safeParse({ op: 'recurring.create', account_id: cat, category_id: cat, type: 'transfer', amount: '10', description: null, frequency: 'monthly', next_date: '2026-12-31' }).success, false, 'no recurring transfers');
   assert.equal(recordInput.safeParse({ op: 'recurring.create', account_id: cat, category_id: null, type: 'expense', amount: '10', description: null, frequency: 'monthly', next_date: '2026-12-31' }).success, false, 'expense needs a category');
 });
 

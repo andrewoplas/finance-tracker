@@ -24,12 +24,15 @@ export default async function BudgetsPage() {
   // Same calculation as the Overview spending plan: this Manila report month,
   // including card installments billed this month.
   const month = manilaToday().slice(0, 7)
-  const { data: rows } = await supabase
+  const { data: rows, error } = await supabase
     .from('finance_report_rows')
     .select('entry')
     .eq('user_id', user.id)
     .eq('report_month', month)
     .limit(1001)
+  if (error || !rows || rows.length > 1000) {
+    return <div className="surface" role="alert"><h2>Budgets could not load</h2><p>This month&apos;s spending did not load completely, so no totals are shown.</p><a className="text-button" href="/dashboard/budgets">Retry</a></div>
+  }
   const spentCents = spentByCategory((rows ?? []).map(row => row.entry as unknown as LedgerEntry), month)
   const spent = Object.fromEntries([...spentCents].map(([id, cents]) => [id, cents / 100]))
 

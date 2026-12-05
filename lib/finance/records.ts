@@ -27,7 +27,9 @@ export const recordInput = z.discriminatedUnion('op', [
   z.object({ op: z.literal('budget.create'), category_id: id, amount: amountSchema, period: z.enum(['weekly', 'monthly', 'yearly']) }).strict(),
   z.object({ op: z.literal('budget.delete'), id }).strict(),
   z.object({
-    op: z.literal('recurring.create'), account_id: id, category_id: id.nullable(), type: z.enum(['income', 'expense', 'transfer']),
+    op: z.literal('recurring.create'), account_id: id, category_id: id.nullable(),
+    // Recurring transfers have no destination column and would fail when posted.
+    type: z.enum(['income', 'expense']),
     amount: amountSchema, description: z.string().trim().max(300).nullable(),
     frequency: z.enum(['daily', 'weekly', 'monthly', 'yearly', 'semimonthly']), next_date: dateOnly,
   }).strict().refine(v => v.type !== 'expense' || v.category_id !== null, 'Choose a category for this expense'),

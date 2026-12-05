@@ -37,7 +37,7 @@ The initial brand pass preserved financial mutation contracts. The subsequent ap
 | `/dashboard/settings` | Reviewed and updated | Shared heading/canvas, consistent profile/category/API/tag sections |
 | `/dashboard/inbox` | Reviewed and updated | Page-level heading, separate review sections, consistent surfaces |
 | `/dashboard/plans` | Reviewed and updated | Summary, actions, reminders, maintenance disclosures, mobile schedule |
-| `/dashboard/import` | Reviewed and updated | Consistent heading/back link, full-width CSV editor, controls |
+| `/dashboard/import` | Removed (Dec 2026) | CSV import UI deleted; route no longer exists |
 | Demo routes and monthly views | Reviewed and updated | Shared styling; synthetic data and disabled persisted actions remain explicit |
 | Loading, client error fallback, not-found | Reviewed and updated | Shared branded surfaces and appearance |
 

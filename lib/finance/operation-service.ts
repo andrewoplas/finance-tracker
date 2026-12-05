@@ -1,5 +1,6 @@
 import { requestSchema } from './contracts';
 import { createHash } from 'node:crypto';
+import { logServerError } from "@/lib/server/log-error";
 const json = (body: unknown, status = 200) => Response.json(body, {status, headers: {'Cache-Control':'no-store'}});
 export type CommitFinancial = (args: {request_id: string; operation: unknown}) => Promise<{data: unknown; error: {code: string; message: string} | null}>;
 export async function financialOperation(action: string, body: unknown, previewDigest: string | null, commit: CommitFinancial) {
@@ -33,6 +34,7 @@ export async function financialOperation(action: string, body: unknown, previewD
     request_id: payload.request_id,
     operation: payload.operation,
   });
+  if (error && !["P0001", "40001"].includes(error.code)) logServerError("finance.operation", error);
   if (error)
     return json(
       {

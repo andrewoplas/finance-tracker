@@ -2,6 +2,7 @@ import { createHash,randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { json,readJson,InputError } from '@/lib/finance/sms/http';
+import { logServerError } from '@/lib/server/log-error';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 type Context={params:Promise<{action:string}>};
@@ -15,9 +16,9 @@ export async function GET(_request:Request,context:Context){
    db.from('quick_log_inbox').select('id,entry,revision',{count:'exact'}).eq('user_id',user.id).eq('state','needs_review').order('created_at').limit(50),
    db.from('accounts').select('id,name').eq('user_id',user.id).eq('is_archived',false),
   ]);
-  if([keys,inbox,accounts].some(v=>v.error))return unavailable();
+  const failed=[keys,inbox,accounts].find(v=>v.error);if(failed){logServerError('quick-log.workspace',failed.error);return unavailable();}
   return json({keys:keys.data,inbox:inbox.data,total:inbox.count,accounts:accounts.data});
- }catch{return unavailable();}
+ }catch(error){logServerError('quick-log.workspace',error);return unavailable();}
 }
 export async function POST(request:Request,context:Context){
  if(request.headers.get('origin')!==new URL(request.url).origin)return json({error:'Origin rejected'},403);
@@ -43,5 +44,5 @@ export async function POST(request:Request,context:Context){
    return error?json({error:'Review rejected; reload and confirm this is a separate expense'},error.code==='40001'?409:422):json(data);
   }
   return json({error:'Unknown action'},404);
- }catch(error){return error instanceof InputError?json({error:error.message},error.status):unavailable();}
+ }catch(error){if(error instanceof InputError)return json({error:error.message},error.status);logServerError('quick-log.manage',error);return unavailable();}
 }

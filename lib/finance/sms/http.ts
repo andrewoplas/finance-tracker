@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { logServerError } from '@/lib/server/log-error';
 
 export const smsInput = z.object({
   sms: z.string().min(1).max(2000),
@@ -65,18 +66,20 @@ export async function handleCardSms(request: Request, submit: SmsRpc) {
     const input = smsInput.safeParse(await readJson(request));
     if (!input.success) return json({error:'Provide sms and received_at with an explicit timezone offset'},400);
     const result = await submit({p_token:token,p_request_id:requestId.data,p_sms:input.data.sms,p_received_at:input.data.received_at});
-    if (result.error) return json({error:'SMS ingestion unavailable'},503);
+    if (result.error) { logServerError('card-sms.rpc',result.error); return json({error:'SMS ingestion unavailable'},503); }
     if (result.data && typeof result.data === 'object' && 'error' in result.data) {
       const code = String(result.data.error);
-      if (!(code in statuses)) return json({error:'SMS ingestion unavailable'},503);
+      if (!(code in statuses)) { logServerError('card-sms.unknown-code',{code:code.slice(0,40)}); return json({error:'SMS ingestion unavailable'},503); }
       const response = json({error:code},statuses[code]);
       if (code === 'rate_limited') response.headers.set('Retry-After','60');
       return response;
     }
     const receipt = receiptSchema.safeParse(result.data);
-    if (!receipt.success) return json({error:'SMS ingestion unavailable'},503);
+    if (!receipt.success) { logServerError('card-sms.invalid-response',{name:'ZodError'}); return json({error:'SMS ingestion unavailable'},503); }
     return json(receipt.data,receipt.data.duplicate ? 200 : 202);
   } catch (error) {
-    return error instanceof InputError ? json({error:error.message},error.status) : json({error:'SMS ingestion unavailable'},503);
+    if (error instanceof InputError) return json({error:error.message},error.status);
+    logServerError('card-sms',error);
+    return json({error:'SMS ingestion unavailable'},503);
   }
 }

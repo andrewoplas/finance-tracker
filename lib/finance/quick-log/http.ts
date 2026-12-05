@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { dateOnly, expenseWriteSchema } from '../core';
 import { json, readJson, InputError } from '../sms/http';
+import { logServerError } from '@/lib/server/log-error';
 export const quickTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, "Use Manila time in HH:mm or HH:mm:ss format");
 export const quickInput = z.object({
   text: z.string().trim().min(1).max(1000),
@@ -29,9 +30,9 @@ export async function handleQuickLog(request:Request,submit:QuickRpc) {
   if(!input.success)return json({error:'Provide text and action; commit requires the preview date and digest'},400);
   const v=input.data;
   const result=await submit({p_token:token,p_request_id:id.data,p_text:v.time ? `${v.text} time:${v.time}` : v.text,p_action:v.action,p_date:v.date??null,p_digest:v.digest??null});
-  if(result.error)return json({error:'Quick log unavailable'},503);
+  if(result.error){logServerError('quick-log.rpc',result.error);return json({error:'Quick log unavailable'},503);}
   if(result.data && typeof result.data==='object' && 'error' in result.data){
-   const code=String(result.data.error);if(!errors.includes(code))return json({error:'Quick log unavailable'},503);
+   const code=String(result.data.error);if(!errors.includes(code)){logServerError('quick-log.unknown-code',{code:code.slice(0,40)});return json({error:'Quick log unavailable'},503);}
    const status=code==='unauthorized'?401:code==='rate_limited'?429:['idempotency_conflict','preview_required','inbox_full'].includes(code)?409:422;
    const response=json({error:code},status);if(status===429)response.headers.set('Retry-After','60');return response;
   }
@@ -40,8 +41,8 @@ export async function handleQuickLog(request:Request,submit:QuickRpc) {
    // Fail closed even if an older database parser returns an uncategorized preview.
    if(v.action==='preview' && parsed.error.issues.some(issue=>issue.path.join('.')==='entry.category_id'))
     return json({error:'category_required'},422);
-   return json({error:'Quick log unavailable'},503);
+   logServerError('quick-log.invalid-response',{name:'ZodError',code:v.action});return json({error:'Quick log unavailable'},503);
   }
   return json(parsed.data,v.action==='preview'||('duplicate' in parsed.data && parsed.data.duplicate)?200:201);
- }catch(error){return error instanceof InputError?json({error:error.message},error.status):json({error:'Quick log unavailable'},503);}
+ }catch(error){if(error instanceof InputError)return json({error:error.message},error.status);logServerError('quick-log',error);return json({error:'Quick log unavailable'},503);}
 }

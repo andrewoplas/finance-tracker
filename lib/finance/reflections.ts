@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { monthOnly } from './core';
 import { InputError, json, readJson } from './sms/http';
+import { logServerError } from '@/lib/server/log-error';
 
 export type Reflection = { month: string; notes: string; updated_at: string };
 export type ReflectionStore = {
@@ -29,6 +30,8 @@ export async function handleReflection(request: Request, month: string, authoriz
     if (!parsed.success) return json({ error: 'Provide only non-empty notes, up to 5000 characters' }, 400);
     return json({ reflection: await store.save(month, parsed.data.notes), persisted: true });
   } catch (error) {
-    return error instanceof InputError ? json({ error: error.message }, error.status) : json({ error: 'Reflections unavailable' }, 503);
+    if (error instanceof InputError) return json({ error: error.message }, error.status);
+    logServerError('reflections', error);
+    return json({ error: 'Reflections unavailable' }, 503);
   }
 }

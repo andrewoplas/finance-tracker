@@ -9,6 +9,7 @@ import {
 } from "@/lib/finance/core";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { logServerError } from "@/lib/server/log-error";
 
 const json = (body: unknown, status = 200) =>
   NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -34,8 +35,11 @@ export async function GET(
         db.from(table).select("*").eq("user_id", user.id),
       ),
     );
-    if (results.some((r) => r.error))
+    const failedContext = results.find((r) => r.error);
+    if (failedContext) {
+      logServerError("finance.context", failedContext.error);
       return json({ error: "Context unavailable" }, 503);
+    }
     const tags = await db.from("tags").select("id,name").eq("user_id", user.id).order("name").limit(501);
     return json({
       tags: !tags.error && (tags.data?.length ?? 0)<=500 ? tags.data : [],
@@ -69,7 +73,9 @@ export async function GET(
         db.from(table).select("*").eq("user_id", user.id).limit(1001),
       ),
     );
-    if (responses.some((r) => r.error))
+    const failedWorkspace = responses.find((r) => r.error);
+    if (failedWorkspace) logServerError("finance.workspace", failedWorkspace.error);
+    if (failedWorkspace)
       return json(
         { error: "Workflow data unavailable. Check the reviewed migrations." },
         503,
@@ -96,6 +102,7 @@ export async function GET(
       .eq("transaction_id", id.data)
       .order("id", { ascending: false })
       .limit(25);
+    if (error) logServerError("finance.audit", error);
     return error
       ? json({ error: "Audit unavailable" }, 503)
       : json({ items: data });
@@ -109,6 +116,7 @@ export async function GET(
       .eq("user_id", user.id)
       .eq("report_month", month.data)
       .limit(1001);
+    if (error) logServerError(`finance.${action}`, error);
     if (error)
       return json(
         { error: "Ledger unavailable; migration may be required" },
@@ -176,6 +184,7 @@ export async function POST(
       ...parsed.data,
       updated_at: new Date().toISOString(),
     });
+    if (error) logServerError("finance.retro", error);
     return error
       ? json({ error: "Could not save plan" }, 503)
       : json({ saved: true });

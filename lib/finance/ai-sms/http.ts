@@ -2,6 +2,7 @@ import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { Purchase, SmsRequest, purchaseSchema, smsRequest, validPurchase } from './parser';
 import { InputError, json, readJson } from '../sms/http';
+import { logServerError } from '@/lib/server/log-error';
 
 const mapping = z.object({ account: z.string().trim().min(1).max(100), category: z.string().trim().min(1).max(100) }).strict();
 export const cardMappings = z.record(z.string().regex(/^\d{4}$/), mapping);
@@ -112,6 +113,7 @@ export function makeSmsHandler(config: SmsConfig, parse: Parser, store: StateSto
       await save(state);
       return json(state.response.body, state.response.status);
     } catch (error) {
+      if (!(error instanceof InputError) || error.status >= 500) logServerError('card-notifications', error);
       const response = error instanceof InputError ? json({ error: error.message, persisted: false }, error.status)
         : json({ error: 'sms_unavailable', persisted: false }, 503);
       if (response.status === 429) response.headers.set('Retry-After', '60');

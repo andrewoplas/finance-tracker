@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { credentialInput, reviewInput, readJson, json, InputError } from '@/lib/finance/sms/http';
+import { logServerError } from '@/lib/server/log-error';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 type Context = {params:Promise<{action:string}>};
@@ -20,9 +21,11 @@ export async function GET(_request: Request, context: Context) {
       db.from('categories').select('id,name').eq('user_id',user.id).eq('type','expense').order('name'),
       db.from('tags').select('id,name').eq('user_id',user.id).order('name').limit(501),
     ]);
-    if ([keys,inbox,accounts,categories,tags].some(result=>result.error) || (tags.data?.length ?? 0)>500) return unavailable();
+    const failed = [keys,inbox,accounts,categories,tags].find(result=>result.error);
+    if (failed) logServerError('sms.workspace',failed.error);
+    if (failed || (tags.data?.length ?? 0)>500) return unavailable();
     return json({keys:keys.data,inbox:inbox.data,total:inbox.count,accounts:accounts.data,categories:categories.data,tags:tags.data});
-  } catch { return unavailable(); }
+  } catch (error) { logServerError('sms.workspace',error); return unavailable(); }
 }
 export async function POST(request: Request, context: Context) {
   // Session management and review are same-origin browser actions only.
@@ -58,5 +61,9 @@ export async function POST(request: Request, context: Context) {
       return json(data);
     }
     return json({error:'Unknown action'},404);
-  } catch(error) { return error instanceof InputError ? json({error:error.message},error.status) : unavailable(); }
+  } catch(error) {
+    if (error instanceof InputError) return json({error:error.message},error.status);
+    logServerError('sms.manage',error);
+    return unavailable();
+  }
 }

@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import OpenAI from 'openai'
 import { z } from 'zod'
 import { dateOnly, manilaToday } from '@/lib/finance/core'
+import { logServerError } from '@/lib/server/log-error'
 
 // Lazy initialize OpenAI client
 let openai: OpenAI | null = null
@@ -58,7 +59,10 @@ export async function POST(request: Request) {
         .limit(20),
     ])
 
-    if (categoriesRes.error || accountsRes.error || patternsRes.error) return NextResponse.json({ error: 'Context unavailable' }, { status: 503 })
+    if (categoriesRes.error || accountsRes.error || patternsRes.error) {
+      logServerError('parse-transaction.context', categoriesRes.error ?? accountsRes.error ?? patternsRes.error)
+      return NextResponse.json({ error: 'Context unavailable' }, { status: 503 })
+    }
     const categories = categoriesRes.data || []
     const accounts = accountsRes.data || []
     const recentTransactions = patternsRes.data || []
@@ -143,7 +147,8 @@ RESPOND WITH VALID JSON ONLY (no markdown):
     let parsed
     try {
       parsed = outputSchema.parse(JSON.parse(cleanedResponse))
-    } catch {
+    } catch (error) {
+      logServerError('parse-transaction.validate', error)
       return NextResponse.json({
         error: 'Could not validate the suggested transactions'
       }, { status: 500 })
@@ -166,7 +171,8 @@ RESPOND WITH VALID JSON ONLY (no markdown):
     }
 
     return NextResponse.json(response)
-  } catch {
+  } catch (error) {
+    logServerError('parse-transaction', error)
     return NextResponse.json({
       error: 'Failed to parse transaction'
     }, { status: 500 })

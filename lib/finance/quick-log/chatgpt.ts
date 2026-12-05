@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { quickTime } from './http';
 import { dateOnly } from '../core';
 import { InputError, json, readJson } from '../sms/http';
+import { logServerError } from '@/lib/server/log-error';
 
 const text = z.string().trim().min(1).max(1000);
 const previewInput = z.object({ text, time: quickTime.optional() }).strict();
@@ -49,6 +50,8 @@ export async function handleChatGptQuickLog(
       request_id: preview.request_id, text: value.text, ...(value.time !== undefined ? { time: value.time } : {}), date: preview.date, digest: preview.digest,
     } });
   } catch (error) {
-    return error instanceof InputError ? json({ error: error.message }, error.status) : json({ error: 'Quick log unavailable' }, 503);
+    if (error instanceof InputError) return json({ error: error.message }, error.status);
+    logServerError('chatgpt-quick-log', error);
+    return json({ error: 'Quick log unavailable' }, 503);
   }
 }

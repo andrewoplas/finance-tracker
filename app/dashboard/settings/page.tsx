@@ -2,6 +2,7 @@ import Link from "next/link";
 import { TransactionExport } from "@/components/settings/transaction-export";
 import { PageHeading } from "@/components/layout/page-heading";
 import { QuickLogWorkspace } from '@/components/sms/quick-log-workspace';
+import { McpKeyWorkspace } from '@/components/settings/mcp-key-workspace';
 import { SmsWorkspace } from "@/components/sms/sms-workspace"
 import { TagManager } from "@/components/settings/tag-manager"
 import { createClient } from '@/lib/supabase/server'
@@ -54,6 +55,7 @@ export default async function SettingsPage() {
         <div className="settings-group-heading"><h2 id="connections-title">Connections</h2><p>Connect a shortcut or assistant. Each connection uses its own access key.</p></div>
         <div id="transaction-api" className="surface"><SmsWorkspace setup /></div>
         <div id="assistant-quick-log" className="surface"><QuickLogWorkspace setup /></div>
+        <div id="remote-mcp" className="surface"><McpKeyWorkspace /></div>
       </section>
       {user && <section id="data" className="settings-group" aria-labelledby="data-title">
         <div className="settings-group-heading"><h2 id="data-title">Data & export</h2><p>Take a copy of your transactions with you.</p></div>

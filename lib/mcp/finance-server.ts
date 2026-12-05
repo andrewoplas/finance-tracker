@@ -11,16 +11,21 @@ export type McpDependencies = {
   authenticate: (request: Request) => Promise<boolean>;
   dispatch: FinanceDispatch;
 };
-const failure = (status: number, message: string) => Response.json(
+export const failure = (status: number, message: string) => Response.json(
   { error: message }, { status, headers: { 'Cache-Control': 'no-store' } },
 );
 
-/** Local session adapter only. Never accepts bearer tokens or creates sessions. */
-export function financeMcp(deps: McpDependencies) {
-  const handler = createMcpHandler(({ requestInfo }) => {
+/**
+ * The six finance tools over the official SDK, stateless, 100 KB bodies. Each tool
+ * call becomes a Request handed to `dispatch` (no outbound HTTP). The caller's
+ * gate authenticates before this handler runs; `dispatch` re-checks identity.
+ * `origin` is the base for the synthetic dispatch URL (null: the request's own).
+ */
+export function financeToolHandler(dispatch: FinanceDispatch, origin: string | null) {
+  return createMcpHandler(({ requestInfo }) => {
     const server = new McpServer({ name: 'personal-finance', version: '0.1.0' });
     async function invoke(action: string, args: Record<string, unknown>, write = false) {
-      const url = new URL(`/api/finance/${action}`, deps.origin);
+      const url = new URL(`/api/finance/${action}`, origin ?? requestInfo?.url);
       const headers = new Headers(requestInfo?.headers);
       headers.delete('content-length');
       headers.set('content-type', 'application/json');
@@ -30,7 +35,7 @@ export function financeMcp(deps: McpDependencies) {
       if (!write) for (const [key, value] of Object.entries(args)) url.searchParams.set(key, String(value));
       try {
         // Direct handler dispatch: no outbound request, token forwarding, or service-role client.
-        const response = await deps.dispatch(new Request(url, {
+        const response = await dispatch(new Request(url, {
           method: write ? 'POST' : 'GET', headers,
           ...(write ? { body: JSON.stringify(body) } : {}),
         }), action);
@@ -61,6 +66,11 @@ export function financeMcp(deps: McpDependencies) {
     }, async args => invoke('commit', args, true));
     return server;
   }, { legacy: 'stateless', responseMode: 'auto', maxRequestBodySize: 100000, maxSubscriptions: 0 });
+}
+
+/** Local session adapter only. Never accepts bearer tokens or creates sessions. */
+export function financeMcp(deps: McpDependencies) {
+  const handler = financeToolHandler(deps.dispatch, deps.origin);
   return {
     close: handler.close,
     async fetch(request: Request) {

@@ -1,4 +1,6 @@
 interface:
   display_name: "Finance quick log"
-  short_description: "Record explicit PHP expenses with owned accounts"
-  default_prompt: "Use $finance-quick-log to log an expense with an explicit account."
+  short_description: "Log PHP expenses with Cash defaults and Manila dates"
+  default_prompt: "Use $finance-quick-log to help me log an expense. Ask me for the purchase details first."
+policy:
+  allow_implicit_invocation: true

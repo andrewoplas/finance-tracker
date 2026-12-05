@@ -49,3 +49,21 @@ test('automatic recurrence: calendar, retries, imported matches, reversal receip
   assert.equal((await db.query<{n:number}>(`select count(*)::int n from transactions t where t.is_recurring and not exists(select 1 from financial_audit a where a.transaction_id=t.id)`)).rows[0].n,0);
  } finally {await db.close();}
 });
+
+test('one failing schedule no longer blocks other users\' recurring posts', async () => {
+ const db = new PGlite();
+ try {
+  await db.exec(`create schema auth;create table auth.users(id uuid primary key,raw_user_meta_data jsonb);create role authenticated;create role anon;create role service_role;create function auth.uid() returns uuid language sql as $$select nullif(current_setting('test.uid',true),'')::uuid$$;`);
+  for (const name of ['001_initial_schema','002_add_wallets','003_ledger_integrity','004_financial_operations','005_rebuildable_balances','006_financial_workflows','007_history_only_import','20261007035014_tags_and_planned_items','20261011000000_expense_time_category','20261012010000_automatic_recurring','20261206010000_recurring_skip_failing_schedule']) await db.exec(await readFile(`supabase/migrations/${name}.sql`, 'utf8'));
+  const other = '10000000-0000-4000-8000-000000000002', otherAccount = '20000000-0000-4000-8000-000000000002', otherCategory = '30000000-0000-4000-8000-000000000002';
+  await db.exec(`insert into auth.users values('${owner}','{}'),('${other}','{}');
+   select set_config('test.uid','${owner}',false);insert into accounts(id,user_id,name,type,balance) values('${account}','${owner}','Cash','cash',50000);insert into categories(id,user_id,name,type) values('${category}','${owner}','Fixed','expense');
+   insert into recurring_transactions(user_id,account_id,category_id,type,amount,description,frequency,next_date) values('${owner}','${account}','${category}','transfer',100,'Broken transfer','monthly','2020-01-01');
+   select set_config('test.uid','${other}',false);insert into accounts(id,user_id,name,type,balance) values('${otherAccount}','${other}','Cash','cash',50000);insert into categories(id,user_id,name,type) values('${otherCategory}','${other}','Fixed','expense');
+   insert into recurring_transactions(user_id,account_id,category_id,type,amount,description,frequency,next_date) values('${other}','${otherAccount}','${otherCategory}','expense',100,'Rent','yearly','2025-06-01');`);
+  const posted = (await db.query<{ n: number }>('select process_due_recurring() n')).rows[0].n;
+  assert.ok(posted >= 1, 'the valid schedule posts despite the broken one');
+  assert.equal((await db.query<{ n: number }>(`select count(*)::int n from transactions where user_id='${other}'`)).rows[0].n, posted);
+  assert.equal((await db.query<{ n: number }>(`select count(*)::int n from transactions where user_id='${owner}'`)).rows[0].n, 0);
+ } finally { await db.close(); }
+});

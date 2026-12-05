@@ -1,4 +1,6 @@
 import { MonthlyReflection } from "@/components/reports/monthly-reflection";
+import { TrendChart } from "@/components/reports/trend-chart";
+import { MonthClose, type CloseItem } from "@/components/reports/month-close";
 import { monthOnly } from "@/lib/finance/core";
 import { PageHeading } from "@/components/layout/page-heading";
 import { createClient } from "@/lib/supabase/server";
@@ -26,7 +28,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     data: { user },
   } = await db.auth.getUser();
   if (!user) redirect('/login');
-  const [{ data, error }, reflection] = await Promise.all([
+  const today = manilaToday();
+  const [{ data, error }, reflection, pending, quickInbox, smsInbox, accounts, overdue] = await Promise.all([
     db
     .from("finance_report_rows")
     .select("entry")
@@ -35,6 +38,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     .lte("report_month", month)
     .limit(1001),
     db.from('retro_plans').select('notes').eq('user_id', user.id).eq('month', month).maybeSingle(),
+    // Month-close checks: head-only counts and a narrow account read.
+    db.from('transactions').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('report_month', month).eq('review_status', 'pending'),
+    db.from('quick_log_inbox').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('state', 'needs_review'),
+    db.from('card_sms_inbox').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('state', 'needs_review'),
+    db.from('accounts').select('opening_balance').eq('user_id', user.id).eq('is_archived', false).limit(1001),
+    db.from('recurring_transactions').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('is_active', true).lt('next_date', today),
   ]);
   if (error || !data || data.length > 1000)
     return (
@@ -56,10 +65,24 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       amount: String(t.amount),
       personal_amount: String(t.personal_amount),
     })) as LedgerEntry[];
+  const trend = [...months].reverse();
+  const reports = trend.map((m) => monthlyReport(entries, m));
+  const unknownBalances = accounts.error ? null : (accounts.data ?? []).filter((a) => a.opening_balance === null).length;
+  const inboxCount = quickInbox.error || smsInbox.error ? null : (quickInbox.count ?? 0) + (smsInbox.count ?? 0);
+  const closeItems: CloseItem[] = [
+    { label: 'Review ledger entries', done: pending.error ? null : pending.count === 0, detail: pending.error ? 'Could not check' : `${pending.count ?? 0} marked Needs review in ${month}`, href: `/dashboard?month=${month}&view=transactions&filter=pending` },
+    { label: 'Clear the To review queue', done: inboxCount === null ? null : inboxCount === 0, detail: inboxCount === null ? 'Could not check' : `${inboxCount} SMS or quick-log items waiting`, href: '/dashboard/inbox' },
+    { label: 'Match account balances', done: unknownBalances === null ? null : unknownBalances === 0, detail: unknownBalances === null ? 'Could not check' : unknownBalances ? `${unknownBalances} with an unknown opening balance` : 'Every active account has a known balance', href: '/dashboard/plans#reconcile' },
+    { label: 'Catch up recurring payments', done: overdue.error ? null : overdue.count === 0, detail: overdue.error ? 'Could not check' : `${overdue.count ?? 0} active schedules overdue`, href: '/dashboard/recurring' },
+    { label: 'Write a reflection', done: reflection.error ? null : !!reflection.data?.notes?.trim(), detail: reflection.data?.notes?.trim() ? 'Saved for this month' : 'A few lines on how the month went', href: '#reflection' },
+  ];
   return (
     <div className="brand-page">
-      <PageHeading title="Reports" description="Compare monthly totals and revisit your reflections." />
+      <PageHeading title="Monthly review" description="Totals, the six-month trend, your reflection and a checklist to close the month." />
       <form className="report-month-picker" method="GET"><label className="workflow-field">Report month<input type="month" name="month" defaultValue={month} required /></label><button className="solid-button">View month</button></form>
+      <MonthClose month={month} items={closeItems} />
+      <TrendChart months={trend} income={reports.map((r) => r.income)} spending={reports.map((r) => r.spending)} />
+      <div id="reflection" />
       <MonthlyReflection key={month} month={month} notes={reflection.data?.notes ?? ''} unavailable={!!reflection.error} />
       <div className="surface report-surface">
         <div className="report-table-wrap" role="region" aria-label="Six-month finance report" tabIndex={0}>

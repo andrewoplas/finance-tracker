@@ -107,7 +107,8 @@ async function handleGet(
     // Search descriptions across every month; a narrow, capped result list.
     const query = z.string().trim().min(2).max(100).safeParse(url.searchParams.get("q"));
     if (!query.success) return json({ error: "Type at least 2 characters" }, 400);
-    const pattern = `%${query.data.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    // PostgREST turns `*` into `%` in ilike, so a literal `*` becomes `_` (one character).
+    const pattern = `%${query.data.replace(/[\\%_]/g, (c) => `\\${c}`).replace(/\*/g, "_")}%`;
     const { data, error } = await db
       .from("transactions")
       .select("id,date,report_month,description,amount,type,account_id")

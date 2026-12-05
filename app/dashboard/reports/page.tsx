@@ -74,7 +74,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     { label: 'Clear the To review queue', done: inboxCount === null ? null : inboxCount === 0, detail: inboxCount === null ? 'Could not check' : `${inboxCount} SMS or quick-log items waiting`, href: '/dashboard/inbox' },
     { label: 'Match account balances', done: unknownBalances === null ? null : unknownBalances === 0, detail: unknownBalances === null ? 'Could not check' : unknownBalances ? `${unknownBalances} with an unknown opening balance` : 'Every active account has a known balance', href: '/dashboard/plans#reconcile' },
     { label: 'Catch up recurring payments', done: overdue.error ? null : overdue.count === 0, detail: overdue.error ? 'Could not check' : `${overdue.count ?? 0} active schedules overdue`, href: '/dashboard/recurring' },
-    { label: 'Write a reflection', done: reflection.error ? null : !!reflection.data?.notes?.trim(), detail: reflection.data?.notes?.trim() ? 'Saved for this month' : 'A few lines on how the month went', href: '#reflection' },
+    { label: 'Write a reflection', done: reflection.error ? null : !!reflection.data?.notes?.trim(), detail: reflection.error ? 'Could not check' : reflection.data?.notes?.trim() ? 'Saved for this month' : 'A few lines on how the month went', href: '#reflection' },
   ];
   return (
     <div className="brand-page">

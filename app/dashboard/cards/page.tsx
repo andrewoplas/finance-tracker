@@ -44,7 +44,7 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
     {statements.map(s => <section key={s.card.id} className="surface card-statement" aria-labelledby={`card-${s.card.id}`}>
       <div className="card-statement-heading">
         <h2 id={`card-${s.card.id}`}>{s.card.name}</h2>
-        <span className="muted">Balance {s.verified.balance === null ? 'unknown' : money(minor(String(s.verified.balance).replace('-', '')))}</span>
+        <span className="muted">{s.verified.balance === null ? 'Balance unknown' : String(s.verified.balance).startsWith('-') ? `${money(minor(String(s.verified.balance).slice(1)))} owed` : `${money(minor(String(s.verified.balance)))} credit`}</span>
       </div>
       <dl className="card-statement-totals">
         <div><dt>Purchases</dt><dd>{money(s.chargeTotal)}</dd></div>

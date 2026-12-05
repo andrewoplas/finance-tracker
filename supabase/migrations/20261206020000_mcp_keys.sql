@@ -110,10 +110,14 @@ begin
  prior_sub:=current_setting('request.jwt.claim.sub',true); prior_claims:=current_setting('request.jwt.claims',true);
  perform set_config('request.jwt.claim.sub',v_owner::text,true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_owner)::text,true);
+ -- A failed operation rolls back only this block (savepoint): no ledger rows,
+ -- but the rate-limit counters above still commit, so failures are limited too.
+ -- The message is returned only for P0001/40001, matching the cookie path.
  begin
   result:=public.commit_financial_operation((p_args->>'request_id')::uuid,p_args->'operation');
  exception when others then
-  perform set_config('request.jwt.claim.sub',coalesce(prior_sub,''),true);perform set_config('request.jwt.claims',coalesce(prior_claims,''),true);raise;
+  perform set_config('request.jwt.claim.sub',coalesce(prior_sub,''),true);perform set_config('request.jwt.claims',coalesce(prior_claims,''),true);
+  return jsonb_build_object('error','operation_failed','code',sqlstate)||case when sqlstate in ('P0001','40001') then jsonb_build_object('message',left(sqlerrm,500)) else '{}'::jsonb end;
  end;
  perform set_config('request.jwt.claim.sub',coalesce(prior_sub,''),true);perform set_config('request.jwt.claims',coalesce(prior_claims,''),true);
  return jsonb_build_object('result',result);

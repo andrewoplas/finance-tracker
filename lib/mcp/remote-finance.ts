@@ -11,7 +11,8 @@ export type McpKeyRpc = (args: { p_key: string; p_action: string; p_args: Json }
   Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
 export type RemoteMcpDependencies = { enabled: boolean; rpc: McpKeyRpc };
 
-const KEY = /^Bearer (ft_mcp_[a-f0-9]{64})$/;
+// Tolerates exactly one duplicated prefix in case a client adds `Bearer ` to a value that already has it.
+const KEY = /^Bearer (?:Bearer )?(ft_mcp_[a-f0-9]{64})$/;
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const keyOf = (request: Request) => request.headers.get('authorization')?.match(KEY)?.[1] ?? null;
 const codes: Record<string, [number, string]> = {
@@ -105,6 +106,10 @@ export function remoteDispatch(rpc: McpKeyRpc) {
         if (error) return { data: null, error: { code: error.code ?? 'rpc', message: error.message ?? 'rpc failure' } };
         const value = data && typeof data === 'object' ? data as Record<string, unknown> : {};
         if ('result' in value) return { data: value.result, error: null };
+        // The operation itself failed (nothing written): hand financialOperation the same
+        // code/message the cookie path gets, so the client sees identical errors.
+        if (value.error === 'operation_failed')
+          return { data: null, error: { code: String(value.code ?? 'rpc'), message: typeof value.message === 'string' ? value.message : 'operation failed' } };
         // Key failures surface as a rejected operation; nothing was written.
         const known = typeof value.error === 'string' ? codes[value.error] : undefined;
         return { data: null, error: known ? { code: 'P0001', message: known[1] } : { code: 'shape', message: 'unexpected response' } };

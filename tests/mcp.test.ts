@@ -180,7 +180,11 @@ test('remote MCP: bearer discovery, read scope, preview/commit, idempotent retry
     // The key owner cannot touch another owner's account, and vice versa.
     const wrong = { request_id: randomUUID(), operation: { ...payload.operation, entries: [{ ...payload.operation.entries[0], account_id: foreign }] } };
     const wrongPreview = text(await writer.callTool({ name: 'finance_preview', arguments: wrong }));
-    assert.equal((await writer.callTool({ name: 'finance_commit', arguments: { ...wrong, digest: wrongPreview.digest } })).isError, true);
+    const wrongCommit = await writer.callTool({ name: 'finance_commit', arguments: { ...wrong, digest: wrongPreview.digest } });
+    assert.equal(wrongCommit.isError, true);
+    // Same P0001 message the cookie path returns, not the generic fallback.
+    const wrongError = text(wrongCommit).error as string;
+    assert.ok(wrongError.length > 0 && !/Operation rejected/.test(wrongError), wrongError);
     assert.equal(await f.balance(foreign), 1000);
     const theirs = { request_id: randomUUID(), operation: { ...payload.operation, entries: [{ ...payload.operation.entries[0], account_id: bank }] } };
     const theirPreview = text(await otherReader.callTool({ name: 'finance_preview', arguments: theirs }));
@@ -229,6 +233,31 @@ test('remote MCP fails closed: missing, wrong, revoked, expired and rate-limited
     assert.equal(limited.status, 429); assert.equal(limited.headers.get('retry-after'), '60');
     // A key's direct RPC call is limited too, so bypassing the route gains nothing.
     assert.deepEqual((await f.rpc({ p_key: writeKey, p_action: 'context', p_args: {} })).data, { error: 'rate_limited' });
+
+    // Failing commits still count: 150 rejected commits stop at the limit, then rate_limited.
+    await f.db.query("update mcp_keys set minute_count=0,day_count=0 where id=$1", [f.ids.write]);
+    const failing = { request_id: '', operation: { action: 'create', entries: [{ account_id: foreign, category_id: f.category, type: 'expense', amount: '1.00', description: 'Synthetic', date: '2026-10-06', report_month: '2026-10', attribution: 'personal', personal_amount: '1.00', review_status: 'pending' }] } };
+    const outcomes: Record<string, number> = {};
+    for (let i = 0; i < 150; i++) {
+      const r = await f.rpc({ p_key: writeKey, p_action: 'commit', p_args: { ...failing, request_id: randomUUID() } });
+      assert.equal(r.error, null, 'failures are returned, not raised');
+      const d = r.data as { error: string; code?: string; message?: string };
+      outcomes[d.error] = (outcomes[d.error] ?? 0) + 1;
+      if (d.error === 'operation_failed') { assert.equal(d.code, 'P0001'); assert.ok(d.message); }
+    }
+    assert.deepEqual(outcomes, { operation_failed: 120, rate_limited: 30 });
+    const counters = (await f.db.query<{ minute_count: number; day_count: number }>('select minute_count,day_count from mcp_keys where id=$1', [f.ids.write])).rows[0];
+    assert.deepEqual(counters, { minute_count: 120, day_count: 120 });
+    assert.equal(await f.count('transactions'), 0); assert.equal(await f.count('financial_requests'), 0);
+    assert.equal((await f.endpoint.fetch(req(bearer(writeKey)))).status, 429);
+    await f.db.query("update mcp_keys set minute_count=0,day_count=0 where id=$1", [f.ids.write]);
+
+    // One duplicated Bearer prefix (a client prefixing a value that already has it) is accepted; more is not.
+    assert.equal((await f.endpoint.fetch(req({ authorization: `Bearer Bearer ${writeKey}` }))).status, 200);
+    assert.equal((await f.endpoint.fetch(req({ authorization: `Bearer Bearer Bearer ${writeKey}` }))).status, 401);
+    assert.equal((await f.endpoint.fetch(req({ authorization: `Bearer  ${writeKey}` }))).status, 401);
+    const doubled = await f.connect(`Bearer ${writeKey}`);
+    assert.equal((await doubled.listTools()).tools.length, 6); await doubled.close();
 
     const disabled = remoteFinanceMcp({ enabled: false, rpc: async () => { throw Error('not called'); } });
     assert.equal((await disabled.fetch(req(bearer(writeKey)))).status, 404); await disabled.close();

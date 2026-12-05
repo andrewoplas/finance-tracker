@@ -2,7 +2,6 @@
 
 import { SettingsHeading } from './settings-heading'
 import { useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -27,6 +26,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { Category, CategoryType } from '@/types/database'
+import { saveRecord } from '@/lib/finance/records-client'
 
 interface CategoryManagerProps {
   categories: Category[]
@@ -39,7 +39,6 @@ export function CategoryManager({ categories }: CategoryManagerProps) {
   const [type, setType] = useState<CategoryType>('expense')
   const [icon, setIcon] = useState('💰')
 
-  const supabase = createClient()
   const router = useRouter()
 
   const expenseCategories = categories.filter((c) => c.type === 'expense')
@@ -49,18 +48,10 @@ export function CategoryManager({ categories }: CategoryManagerProps) {
     e.preventDefault()
     setLoading(true)
 
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
-
-    const { error } = await supabase.from('categories').insert({
-      user_id: user.id,
-      name,
-      type,
-      icon,
-    })
+    const error = await saveRecord({ op: 'category.create', name, type, icon })
 
     if (error) {
-      toast.error('Failed to add category')
+      toast.error(error)
       setLoading(false)
       return
     }
@@ -78,10 +69,10 @@ export function CategoryManager({ categories }: CategoryManagerProps) {
       return
     }
 
-    const { error } = await supabase.from('categories').delete().eq('id', category.id)
+    const error = await saveRecord({ op: 'category.delete', id: category.id })
 
     if (error) {
-      toast.error('Failed to delete category')
+      toast.error(error)
       return
     }
 

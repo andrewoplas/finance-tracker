@@ -2,7 +2,6 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -24,6 +23,7 @@ import { toast } from 'sonner'
 import { ACCOUNT_TYPES } from '@/lib/constants'
 import { Account, AccountType } from '@/types/database'
 import { useRouter } from 'next/navigation'
+import { saveRecord } from '@/lib/finance/records-client'
 
 interface EditAccountDialogProps {
   account: Account
@@ -36,7 +36,6 @@ export function EditAccountDialog({ account, open, onOpenChange }: EditAccountDi
   const [name, setName] = useState(account.name)
   const [type, setType] = useState<AccountType>(account.type)
 
-  const supabase = createClient()
   const router = useRouter()
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -45,17 +44,10 @@ export function EditAccountDialog({ account, open, onOpenChange }: EditAccountDi
 
     const accountType = ACCOUNT_TYPES.find((t) => t.value === type)
 
-    const { error } = await supabase
-      .from('accounts')
-      .update({
-        name,
-        type,
-        icon: accountType?.icon,
-      })
-      .eq('id', account.id)
+    const error = await saveRecord({ op: 'account.update', id: account.id, name, type, icon: accountType?.icon ?? null })
 
     if (error) {
-      toast.error('Failed to update account')
+      toast.error(error)
       setLoading(false)
       return
     }

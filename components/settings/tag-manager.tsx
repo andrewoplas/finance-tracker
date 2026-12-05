@@ -1,15 +1,14 @@
 'use client';
 import { SettingsHeading } from './settings-heading';
 import { useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
+import { saveRecord } from '@/lib/finance/records-client';
 export function TagManager({ tags, available }: { tags: {id:string;name:string}[]; available:boolean }) {
  const [name,setName]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const router=useRouter();
  async function add(event:React.FormEvent) {
   event.preventDefault();setBusy(true);setError('');
-  try { const db=createClient();const {data:{user}}=await db.auth.getUser();if(!user)throw Error('Sign in to add a tag.');
-   const {error}=await db.from('tags').insert({user_id:user.id,name:name.trim()});if(error)throw Error(error.code==='23505'?'That tag already exists.':'Could not save the tag.');
+  try { const error=await saveRecord({op:'tag.create',name:name.trim()});if(error)throw Error(error==='That name is already used'?'That tag already exists.':error);
    setName('');router.refresh();
   } catch(e){setError(e instanceof Error?e.message:'Could not save.');}finally{setBusy(false);}
  }

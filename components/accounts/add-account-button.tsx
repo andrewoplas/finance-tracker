@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -25,6 +24,7 @@ import { toast } from 'sonner'
 import { ACCOUNT_TYPES } from '@/lib/constants'
 import { AccountType } from '@/types/database'
 import { useRouter } from 'next/navigation'
+import { saveRecord } from '@/lib/finance/records-client'
 
 export function AddAccountButton() {
   const [open, setOpen] = useState(false)
@@ -33,29 +33,25 @@ export function AddAccountButton() {
   const [type, setType] = useState<AccountType>('cash')
   const [balance, setBalance] = useState('')
 
-  const supabase = createClient()
   const router = useRouter()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
 
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
-
     const accountType = ACCOUNT_TYPES.find((t) => t.value === type)
+    const opening = balance.replace(/[,\s₱]/g, '')
 
-    const { error } = await supabase.from('accounts').insert({
-      user_id: user.id,
+    const error = await saveRecord({
+      op: 'account.create',
       name,
       type,
-      balance: parseFloat(balance) || 0,
-      opening_balance_unknown: balance.trim() === "",
-      icon: accountType?.icon,
+      icon: accountType?.icon ?? null,
+      opening_balance: opening === '' ? null : opening,
     })
 
     if (error) {
-      toast.error('Failed to create account')
+      toast.error(error)
       setLoading(false)
       return
     }

@@ -24,6 +24,7 @@ import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Category, BudgetPeriod } from '@/types/database'
 import { useRouter } from 'next/navigation'
+import { saveRecord } from '@/lib/finance/records-client'
 
 export function AddBudgetButton() {
   const [open, setOpen] = useState(false)
@@ -58,18 +59,10 @@ export function AddBudgetButton() {
     e.preventDefault()
     setLoading(true)
 
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
-
-    const { error } = await supabase.from('budgets').insert({
-      user_id: user.id,
-      category_id: categoryId,
-      amount: parseFloat(amount),
-      period,
-    })
+    const error = await saveRecord({ op: 'budget.create', category_id: categoryId, amount: amount.replace(/[,\s₱]/g, ''), period })
 
     if (error) {
-      toast.error('Failed to create budget')
+      toast.error(error)
       setLoading(false)
       return
     }

@@ -14,26 +14,22 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Badge } from '@/components/ui/badge'
-import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { saveRecord } from '@/lib/finance/records-client'
 
 interface RecurringListProps {
   recurring: RecurringTransaction[]
 }
 
 export function RecurringList({ recurring }: RecurringListProps) {
-  const supabase = createClient()
   const router = useRouter()
 
   const handleToggle = async (item: RecurringTransaction) => {
-    const { error } = await supabase
-      .from('recurring_transactions')
-      .update({ is_active: !item.is_active })
-      .eq('id', item.id)
+    const error = await saveRecord({ op: 'recurring.toggle', id: item.id, active: !item.is_active })
 
     if (error) {
-      toast.error('Failed to toggle recurring transaction')
+      toast.error(error)
       return
     }
 
@@ -52,13 +48,10 @@ export function RecurringList({ recurring }: RecurringListProps) {
   const handleDelete = async (item: RecurringTransaction) => {
     if (!confirm('Delete this recurring transaction?')) return
 
-    const { error } = await supabase
-      .from('recurring_transactions')
-      .delete()
-      .eq('id', item.id)
+    const error = await saveRecord({ op: 'recurring.delete', id: item.id })
 
     if (error) {
-      toast.error('Failed to delete')
+      toast.error(error)
       return
     }
 

@@ -24,6 +24,7 @@ import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Account, Category, TransactionType, RecurringTransaction } from '@/types/database'
 import { useRouter } from 'next/navigation'
+import { saveRecord } from '@/lib/finance/records-client'
 
 export function AddRecurringButton() {
   const [open, setOpen] = useState(false)
@@ -69,23 +70,19 @@ export function AddRecurringButton() {
     }
     setLoading(true)
 
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
-
-    const { error } = await supabase.from('recurring_transactions').insert({
-      user_id: user.id,
+    const error = await saveRecord({
+      op: 'recurring.create',
       account_id: accountId,
       category_id: categoryId || null,
       type,
-      amount: parseFloat(amount),
+      amount: amount.replace(/[,\s₱]/g, ''),
       description: description || null,
       frequency,
       next_date: nextDate,
-      is_active: true,
     })
 
     if (error) {
-      toast.error('Failed to add recurring transaction')
+      toast.error(error)
       setLoading(false)
       return
     }

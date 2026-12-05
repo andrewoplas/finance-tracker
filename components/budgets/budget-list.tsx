@@ -11,9 +11,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { saveRecord } from '@/lib/finance/records-client'
 
 interface BudgetListProps {
   budgets: Budget[]
@@ -21,7 +21,6 @@ interface BudgetListProps {
 }
 
 export function BudgetList({ budgets, spentByCategory }: BudgetListProps) {
-  const supabase = createClient()
   const router = useRouter()
 
   const handleDelete = async (budget: Budget) => {
@@ -29,10 +28,10 @@ export function BudgetList({ budgets, spentByCategory }: BudgetListProps) {
       return
     }
 
-    const { error } = await supabase.from('budgets').delete().eq('id', budget.id)
+    const error = await saveRecord({ op: 'budget.delete', id: budget.id })
 
     if (error) {
-      toast.error('Failed to delete budget')
+      toast.error(error)
       return
     }
 

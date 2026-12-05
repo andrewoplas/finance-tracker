@@ -12,12 +12,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { useState } from 'react'
 import { EditAccountDialog } from './edit-account-dialog'
 import { cn } from '@/lib/utils'
+import { saveRecord } from '@/lib/finance/records-client'
 
 interface AccountListProps {
   accounts: Account[]
@@ -26,17 +26,13 @@ interface AccountListProps {
 
 export function AccountList({ accounts, isArchived = false }: AccountListProps) {
   const [editingAccount, setEditingAccount] = useState<Account | null>(null)
-  const supabase = createClient()
   const router = useRouter()
 
   const handleArchive = async (account: Account) => {
-    const { error } = await supabase
-      .from('accounts')
-      .update({ is_archived: !account.is_archived })
-      .eq('id', account.id)
+    const error = await saveRecord({ op: 'account.archive', id: account.id, archived: !account.is_archived })
 
     if (error) {
-      toast.error('Failed to update account')
+      toast.error(error)
       return
     }
 
@@ -49,10 +45,10 @@ export function AccountList({ accounts, isArchived = false }: AccountListProps) 
       return
     }
 
-    const { error } = await supabase.from('accounts').delete().eq('id', account.id)
+    const error = await saveRecord({ op: 'account.delete', id: account.id })
 
     if (error) {
-      toast.error('Could not delete. Archive accounts with history instead.')
+      toast.error(error)
       return
     }
 

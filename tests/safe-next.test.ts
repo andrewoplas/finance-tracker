@@ -10,7 +10,7 @@ test('login redirect keeps same-site paths', () => {
 });
 
 test('login redirect rejects other sites', () => {
-  for (const next of ['@evil.com', 'https://evil.com', '//evil.com', '/\\evil.com', '\\\\evil.com', '/\tevil', 'evil.com', 'javascript:alert(1)', '/%0a//evil.com'.replace('%0a', '\n')]) {
+  for (const next of ['@evil.com', 'https://evil.com', '//evil.com', '/\\evil.com', '\\\\evil.com', '/\tevil', 'evil.com', 'javascript:alert(1)', '/.//evil.com', '/..//evil.com', '/%0a//evil.com'.replace('%0a', '\n')]) {
     assert.equal(safeNextPath(next), '/', next);
   }
 });

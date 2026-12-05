@@ -2,6 +2,7 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { requestSchema } from '../finance/contracts';
 import { monthOnly } from '../finance/core';
+import { logServerError } from '@/lib/server/log-error';
 
 export type FinanceDispatch = (request: Request, action: string) => Promise<Response>;
 export type McpDependencies = {
@@ -35,7 +36,8 @@ export function financeMcp(deps: McpDependencies) {
         }), action);
         const value = await response.json();
         return { content: [{ type: 'text' as const, text: JSON.stringify(value) }], isError: !response.ok };
-      } catch {
+      } catch (error) {
+        logServerError('mcp.tool', error);
         return { content: [{ type: 'text' as const, text: 'Finance service unavailable. No successful commit is confirmed; retry with the same request ID.' }], isError: true };
       }
     }
@@ -72,7 +74,7 @@ export function financeMcp(deps: McpDependencies) {
       if (request.headers.has('authorization')) return failure(401, 'Bearer authentication is not configured');
       try {
         if (!await deps.authenticate(request)) return failure(401, 'Authenticated app session required');
-      } catch { return failure(503, 'Authentication unavailable'); }
+      } catch (error) { logServerError('mcp.auth', error); return failure(503, 'Authentication unavailable'); }
       const response = await handler.fetch(request);
       response.headers.set('Cache-Control', 'no-store');
       return response;

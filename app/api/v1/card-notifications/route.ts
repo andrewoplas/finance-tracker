@@ -6,6 +6,7 @@ import { InputError, json } from '@/lib/finance/sms/http';
 import { POST as quickLog } from '../quick-log/route';
 import type { Database } from '@/types/supabase';
 import type { Json } from '@/types/supabase';
+import { logConfigError } from '@/lib/server/log-error';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
   const cards = cardMappings.safeParse(parseMappings(process.env.FINANCE_SMS_CARD_MAPPINGS));
   if (!url || !key || !apiKey || !token || token.length < 32 || !financeToken
     || !/^ft_quick_[a-f0-9]{64}$/.test(financeToken) || !cards.success || !Object.keys(cards.data).length
-    || !['gpt-5-nano', 'gpt-6-luna'].includes(model)) return json({ error: 'SMS ingestion not configured' }, 503);
+    || !['gpt-5-nano', 'gpt-6-luna'].includes(model)) { logConfigError('card-notifications'); return json({ error: 'SMS ingestion not configured' }, 503); }
   const db = createClient<Database>(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
   const store: StateStore = async (action, id, hash, lease, state = {}) => {
     const { data, error } = await db.rpc('checkpoint_ai_sms', {

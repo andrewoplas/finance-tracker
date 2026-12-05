@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 import OpenAI from 'openai'
 import { z } from 'zod'
 import { dateOnly, manilaToday } from '@/lib/finance/core'
-import { logServerError } from '@/lib/server/log-error'
+import { logConfigError, logServerError } from '@/lib/server/log-error'
 
 // Lazy initialize OpenAI client
 let openai: OpenAI | null = null
@@ -26,7 +26,7 @@ const outputSchema = z.object({
 })
 
 export async function POST(request: Request) {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return NextResponse.json({ error: 'Database not configured' }, { status: 503 })
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) { logConfigError('parse-transaction'); return NextResponse.json({ error: 'Database not configured' }, { status: 503 }) }
   const origin = request.headers.get('origin')
   if (origin && origin !== new URL(request.url).origin) return NextResponse.json({ error: 'Origin rejected' }, { status: 403 })
   try {
@@ -38,6 +38,7 @@ export async function POST(request: Request) {
     }
 
     if (!process.env.OPENAI_API_KEY) {
+      logConfigError('parse-transaction')
       return NextResponse.json({ error: 'AI service not configured' }, { status: 503 })
     }
 

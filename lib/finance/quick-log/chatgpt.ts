@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { quickTime } from './http';
 import { dateOnly } from '../core';
 import { InputError, json, readJson } from '../sms/http';
-import { logServerError } from '@/lib/server/log-error';
+import { logConfigError, logServerError } from '@/lib/server/log-error';
 
 const text = z.string().trim().min(1).max(1000);
 const previewInput = z.object({ text, time: quickTime.optional() }).strict();
@@ -30,7 +30,7 @@ export async function handleChatGptQuickLog(
     const value: z.infer<typeof previewInput> & Partial<z.infer<typeof commitInput>> = input.data;
     const requestId = value.request_id ?? randomUUID();
     const headers = new Headers({ 'Content-Type': 'application/json', 'Idempotency-Key': requestId });
-    if (!serverToken || !/^ft_quick_[a-f0-9]{64}$/.test(serverToken)) return json({ error: 'Expense logging is not configured' }, 503);
+    if (!serverToken || !/^ft_quick_[a-f0-9]{64}$/.test(serverToken)) { logConfigError('chatgpt-quick-log'); return json({ error: 'Expense logging is not configured' }, 503); }
     headers.set('authorization', `Bearer ${serverToken}`);
     for (const name of ['origin']) {
       const header = request.headers.get(name);

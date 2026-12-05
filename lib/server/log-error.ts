@@ -14,6 +14,7 @@ export function redactErrorMessage(message: string) {
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email]')
     .replace(/=\([^)]*\)/g, '=(…)')
     .replace(/'[^']*'/g, "'…'")
+    .replace(/"[^"]*"/g, '"…"')
     .replace(/\d[\d,.:-]*/g, '#')
     .slice(0, MAX_MESSAGE);
 }
@@ -34,4 +35,9 @@ export function logServerError(scope: string, error: unknown) {
   } catch {
     // Logging must never change the response.
   }
+}
+
+/** Logs a 503 caused by missing or invalid server configuration. */
+export function logConfigError(scope: string) {
+  logServerError(`${scope}.config`, { name: 'ConfigError', message: 'missing or invalid server configuration' });
 }

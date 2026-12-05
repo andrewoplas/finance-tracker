@@ -6,7 +6,9 @@ export function safeNextPath(next: string | null | undefined, fallback = '/') {
   try {
     const base = 'https://same-site.invalid';
     const url = new URL(next, base);
-    return url.origin === base ? `${url.pathname}${url.search}${url.hash}` : fallback;
+    const path = `${url.pathname}${url.search}${url.hash}`;
+    // Normalising `/.//host` yields `//host`; never return a protocol-relative URL.
+    return url.origin === base && !path.startsWith('//') ? path : fallback;
   } catch {
     return fallback;
   }

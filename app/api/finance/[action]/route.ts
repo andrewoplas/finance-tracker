@@ -11,7 +11,7 @@ import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Json } from "@/types/supabase";
 import { z } from "zod";
-import { logServerError } from "@/lib/server/log-error";
+import { logConfigError, logServerError } from "@/lib/server/log-error";
 
 const json = (body: unknown, status = 200) =>
   NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -19,11 +19,25 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ action: string }> },
 ) {
+  try {
+    return await handleGet(request, context);
+  } catch (error) {
+    logServerError("finance.get", error);
+    return json({ error: "Finance data unavailable" }, 503);
+  }
+}
+
+async function handleGet(
+  request: Request,
+  context: { params: Promise<{ action: string }> },
+) {
   if (
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||
     !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  )
+  ) {
+    logConfigError("finance");
     return json({ error: "Database not configured" }, 503);
+  }
   const db = await createClient();
   const {
     data: { user },
@@ -157,8 +171,10 @@ export async function POST(
   if (
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||
     !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  )
+  ) {
+    logConfigError("finance");
     return json({ error: "Database not configured" }, 503);
+  }
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin)
     return json({ error: "Origin rejected" }, 403);

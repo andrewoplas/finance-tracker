@@ -1,6 +1,6 @@
 # Finance brand design
 
-This is the current design baseline for Finance. It follows the implemented overview and Plans workspace: system typography, ink text, neutral surfaces, and a restrained lime identity accent. The earlier orange palette in `DESIGN_PLAN.md` is historical; keep that document as project context rather than applying its colors to new UI.
+This is the current design baseline for Finance. It follows the implemented overview and Plans workspace: system typography, ink text, neutral surfaces, and a restrained lime identity accent. The earlier orange palette in `archive/plans-2026-01/DESIGN_PLAN.md` is historical; keep that document as project context rather than applying its colors to new UI.
 
 ## Tokens and appearance
 

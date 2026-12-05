@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/dialog";
 import { spentByCategory } from "@/lib/finance/budget";
 import { ActivityTabs } from "@/components/layout/activity-tabs";
+import { AllMonthsSearch } from "@/components/transactions/all-months-search";
 
 export type OverviewData = {
   netWorth?: NetWorth;
@@ -92,7 +93,7 @@ export function MonthlyOverview({
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [notes, setNotes] = useState(data.retro ?? "");
-  const [searchText, setSearchText] = useState("");
+  const [searchText, setSearchText] = useState(() => search.get("q") ?? "");
   const [accountFilter, setAccountFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -363,6 +364,7 @@ export function MonthlyOverview({
                 <label>To<input type="date" aria-label="To date" min={dateFrom || undefined} value={dateTo} onChange={e=>setDateTo(e.target.value)} /></label>
                 <button type="button" className="text-button" disabled={!searchText && !accountFilter && !typeFilter && !dateFrom && !dateTo && filter === "all"} onClick={()=>{setSearchText("");setAccountFilter("");setTypeFilter("");setDateFrom("");setDateTo("");setFilter("all");}}>Clear filters</button>
               </div>
+              {!demo && <AllMonthsSearch query={searchText} accounts={accountNames} />}
               <div className="transaction-filter-summary" aria-live="polite">
                 <span>{visible.length} {visible.length === 1 ? "transaction" : "transactions"}</span>
                 <dl><div><dt>Income</dt><dd>{money(filteredTotals.income)}</dd></div><div><dt>Expenses</dt><dd>{money(filteredTotals.expense)}</dd></div><div><dt>Net</dt><dd>{money(filteredTotals.income - filteredTotals.expense)}</dd></div></dl>

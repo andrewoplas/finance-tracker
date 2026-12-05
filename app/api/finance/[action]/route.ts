@@ -5,6 +5,7 @@ import {
   manilaToday,
   monthlyReport,
   monthOnly,
+  ledgerRow,
   type LedgerEntry,
 } from "@/lib/finance/core";
 import { NextResponse } from "next/server";
@@ -101,6 +102,24 @@ async function handleGet(
       installment_payments: payments.data,
       balance_reconciliations: reconciliations.data,
     });
+  }
+  if (action === "find") {
+    // Search descriptions across every month; a narrow, capped result list.
+    const query = z.string().trim().min(2).max(100).safeParse(url.searchParams.get("q"));
+    if (!query.success) return json({ error: "Type at least 2 characters" }, 400);
+    const pattern = `%${query.data.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const { data, error } = await db
+      .from("transactions")
+      .select("id,date,report_month,description,amount,type,account_id")
+      .eq("user_id", user.id)
+      .ilike("description", pattern)
+      .order("date", { ascending: false })
+      .limit(51);
+    if (error) {
+      logServerError("finance.find", error);
+      return json({ error: "Search unavailable" }, 503);
+    }
+    return json({ items: data.slice(0, 50).map(ledgerRow), more: data.length > 50 });
   }
   if (action === "audit") {
     const id = z.uuid().safeParse(url.searchParams.get("id"));

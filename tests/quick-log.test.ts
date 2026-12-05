@@ -8,7 +8,7 @@ import {handleChatGptQuickLog} from '../lib/finance/quick-log/chatgpt';
 const owner='10000000-0000-4000-8000-000000000001',other='10000000-0000-4000-8000-000000000002';
 const cash='20000000-0000-4000-8000-000000000001',card='20000000-0000-4000-8000-000000000002',foreign='20000000-0000-4000-8000-000000000003';
 const food='30000000-0000-4000-8000-000000000001',token='ft_quick_'+'a'.repeat(64);
-const migrations=['001_initial_schema','002_add_wallets','003_ledger_integrity','004_financial_operations','005_rebuildable_balances','006_financial_workflows','007_history_only_import','20261007035014_tags_and_planned_items','20261007070000_card_sms_inbox','20261007190256_quick_log','20261010000000_conversational_quick_log','20261011000000_expense_time_category','20261011010000_quick_log_time_category','20261012000000_quick_log_quoted_description'];
+const migrations=['001_initial_schema','002_add_wallets','003_ledger_integrity','004_financial_operations','005_rebuildable_balances','006_financial_workflows','007_history_only_import','20261007035014_tags_and_planned_items','20261007070000_card_sms_inbox','20261007190256_quick_log','20261010000000_conversational_quick_log','20261011000000_expense_time_category','20261011010000_quick_log_time_category','20261012000000_quick_log_quoted_description','20261206000000_session_quick_log_preview'];
 async function fixture(){
  const db=new PGlite();await db.exec(`create schema auth;create table auth.users(id uuid primary key,raw_user_meta_data jsonb);create role authenticated;create role anon;create role service_role;create function auth.uid() returns uuid language sql as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;`);
  for(const name of migrations)await db.exec(await readFile(`supabase/migrations/${name}.sql`,'utf8'));
@@ -272,5 +272,22 @@ test('quoted merchant descriptions preserve branch numbers through preview, comm
   assert.equal(saved.persisted,true);assert.equal(saved.status,'recorded');
   const replay=await invoke(text,'commit',id,String(preview.date),String(preview.digest));
   assert.equal(replay.transaction_id,saved.transaction_id);assert.equal(await count('transactions'),1);
+ }finally{await db.close();}
+});
+
+test('signed-in preview uses the shared parser for the session owner only and writes nothing',async()=>{
+ const {db,count}=await fixture();try{
+  await categories(db);
+  await db.exec(`set role authenticated;select set_config('request.jwt.claim.sub','${owner}',false)`);
+  const preview=async(text:string)=>(await db.query<{r:Record<string,unknown>}>('select preview_quick_log($1) r',[text])).rows[0].r;
+  const p=await preview('Lunch 250 Cash');
+  assert.equal(p.amount,'250.00');assert.equal(p.account_id,cash);assert.equal(p.category_id,dining);assert.equal(p.type,'expense');
+  assert.equal((await preview('Lunch 250 Other Bank')).error!==undefined,true,'foreign accounts are not resolved');
+  assert.equal((await preview('')).error,'invalid_input');
+  await db.exec(`select set_config('request.jwt.claim.sub','',false)`);
+  assert.equal((await preview('Lunch 250 Cash')).error,'unauthorized');
+  await db.exec('set role anon');
+  await assert.rejects(db.query('select preview_quick_log($1)',['Lunch 250 Cash']),/permission denied/);
+  await db.exec('reset role');assert.equal(await count('transactions'),0);
  }finally{await db.close();}
 });

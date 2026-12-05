@@ -1410,6 +1410,7 @@ export type Database = {
       finance_shift_date: { Args: { value: string; months: number }; Returns: string }
       manage_card_sms_credential: { Args: { p_action: string; p_values?: Json }; Returns: Json }
       manage_quick_log_credential: { Args: { p_action: string; p_values?: Json }; Returns: Json }
+      preview_quick_log: { Args: { p_text: string; p_date?: string }; Returns: Json }
       review_card_sms: { Args: { p_id: string; p_revision: number; p_action: string; p_values?: Json }; Returns: Json }
       review_quick_log: { Args: { p_id: string; p_revision: number; p_action: string; p_confirm_distinct?: boolean }; Returns: Json }
       submit_card_sms: { Args: { p_token: string; p_request_id: string; p_sms: string; p_received_at: string }; Returns: Json }

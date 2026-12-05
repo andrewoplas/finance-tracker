@@ -1120,3 +1120,8 @@ button:focus-visible,a:focus-visible,summary:focus-visible { outline:2px solid v
 .chart-data-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:6px; margin-top:10px; }
 .chart-data-list button { text-align:left; min-height:36px; }
 .compact-chart-details table { width:100%; margin-top:10px; text-align:left; font-variant-numeric:tabular-nums; }
+
+/* "+" sheet quick entry: one shorthand box above the manual fields. */
+.shorthand-entry { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:end; padding:12px; margin-bottom:16px; background:var(--muted); border-radius:12px; }
+.shorthand-entry .solid-button { min-height:44px; display:inline-flex; align-items:center; gap:6px; }
+.shorthand-entry p { grid-column:1/-1; margin:0; font-size:13px; }

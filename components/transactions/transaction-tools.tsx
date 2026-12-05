@@ -2,7 +2,6 @@
 import { useMemo } from 'react';
 import { type FrequentTransaction } from '@/lib/actions/frequent-transactions';
 import { QuickActions } from './quick-actions';
-import { AiTransactionDialog } from './ai-transaction-dialog';
 import type { OverviewData } from '@/components/dashboard/monthly-overview';
 export function TransactionTools({ entries, accounts, categories }: Pick<OverviewData, 'entries' | 'accounts'> & { categories: { id: string; name: string }[] }) {
   const frequent = useMemo(() => {
@@ -24,7 +23,7 @@ export function TransactionTools({ entries, accounts, categories }: Pick<Overvie
     return [...grouped.values()].sort((a, b) => b.frequency - a.frequency).slice(0, 5);
   }, [entries, accounts, categories]);
   return <div className="transaction-tools">
-    <div className="workflow-actions"><button className="solid-button" onClick={() => { const url = new URL(window.location.href); url.searchParams.set('entry', '1'); window.history.pushState(null, '', url); }}>Add transaction</button><AiTransactionDialog /></div>
+    <div className="workflow-actions"><button className="solid-button" onClick={() => { const url = new URL(window.location.href); url.searchParams.set('entry', '1'); window.history.pushState(null, '', url); }}>Add transaction</button></div>
     <QuickActions frequentTransactions={frequent} historyLabel="Based on transactions in the selected month" />
   </div>;
 }

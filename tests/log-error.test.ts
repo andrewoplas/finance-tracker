@@ -10,6 +10,7 @@ test('error logs keep the cause but drop financial details', () => {
   assert.equal(describeError(null).name, 'none');
   assert.equal(redactErrorMessage('invalid input syntax for type uuid: "Chosun lunch"'), 'invalid input syntax for type uuid: "…"');
   assert.equal(redactErrorMessage('sms "BPI: You spent PHP 1,100.00 at CHOSUN"'), 'sms "…"');
+  assert.ok(!/Drew|coffee/.test(redactErrorMessage(`value "Drew's coffee" and 'x'`)));
   let parseError: unknown;
   try { JSON.parse('Sure! Here is Chosun 1100'); } catch (error) { parseError = error; }
   const parsed = describeError(parseError);

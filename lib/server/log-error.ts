@@ -13,8 +13,9 @@ export function redactErrorMessage(message: string) {
     .replace(/\b(ft_[a-z]+_|sk-|Bearer\s+)\S+/gi, '$1[redacted]')
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email]')
     .replace(/=\([^)]*\)/g, '=(…)')
-    .replace(/'[^']*'/g, "'…'")
     .replace(/"[^"]*"/g, '"…"')
+    // Skip apostrophes inside words (Drew's) so they don't pair with a later quote.
+    .replace(/(^|[^\w])'[^']*'/g, "$1'…'")
     .replace(/\d[\d,.:-]*/g, '#')
     .slice(0, MAX_MESSAGE);
 }

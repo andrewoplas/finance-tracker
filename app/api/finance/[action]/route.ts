@@ -73,43 +73,34 @@ async function handleGet(
     });
   }
   if (action === "workspace") {
-    const tables = [
-      "accounts",
-      "wallets",
-      "categories",
-      "transactions",
-      "installment_plans",
-      "installment_balances",
-      "installment_payments",
-      "receivable_balances",
-      "receivable_collections",
-      "import_batches",
-      "balance_reconciliations",
-    ];
-    const responses = await Promise.all(
-      tables.map((table) =>
-        // Table names come from the fixed list above; rows are returned as-is.
-        untyped.from(table).select("*").eq("user_id", user.id).limit(1001),
-      ),
-    );
+    // Only what the Plans page (installments and balance matching) shows.
+    const [accounts, transactions, plans, items, payments, reconciliations] = await Promise.all([
+      db.from("accounts").select("id,name,type,balance,opening_balance,revision,is_archived").eq("user_id", user.id).limit(1001),
+      db.from("transactions")
+        .select("id,revision,account_id,tag_ids,category_id,wallet_id,type,amount,description,date,time,bill_date,paid_date,report_month,to_account_id,attribution,personal_amount,review_status")
+        .eq("user_id", user.id).limit(1001),
+      db.from("installment_plans").select("id,transaction_id,reporting_basis,revision").eq("user_id", user.id).limit(1001),
+      db.from("installment_balances").select("id,plan_id,sequence,bill_date,due_date,report_month,amount,paid,remaining").eq("user_id", user.id).limit(1001),
+      db.from("installment_payments").select("id,item_id,transaction_id").eq("user_id", user.id).limit(1001),
+      db.from("balance_reconciliations").select("id,as_of_date,reason,before_row,after_row,created_at")
+        .eq("user_id", user.id).order("created_at", { ascending: false }).limit(10),
+    ] as const);
+    const responses = [accounts, transactions, plans, items, payments, reconciliations];
     const failedWorkspace = responses.find((r) => r.error);
-    if (failedWorkspace) logServerError("finance.workspace", failedWorkspace.error);
-    if (failedWorkspace)
-      return json(
-        { error: "Workflow data unavailable. Check the reviewed migrations." },
-        503,
-      );
-    if (responses.some((r) => r.data!.length > 1000))
-      return json(
-        {
-          error:
-            "Workspace exceeds this view's limit; no partial data returned.",
-        },
-        422,
-      );
-    return json(
-      Object.fromEntries(tables.map((table, i) => [table, ["accounts", "wallets"].includes(table) ? responses[i].data?.map(withVerifiedBalance) : responses[i].data])),
-    );
+    if (failedWorkspace) {
+      logServerError("finance.workspace", failedWorkspace.error);
+      return json({ error: "Workflow data unavailable. Check the reviewed migrations." }, 503);
+    }
+    if (responses.some((r) => (r.data?.length ?? 0) > 1000))
+      return json({ error: "Workspace exceeds this view's limit; no partial data returned." }, 422);
+    return json({
+      accounts: accounts.data!.map((account) => withVerifiedBalance(account)),
+      transactions: transactions.data,
+      installment_plans: plans.data,
+      installment_balances: items.data,
+      installment_payments: payments.data,
+      balance_reconciliations: reconciliations.data,
+    });
   }
   if (action === "audit") {
     const id = z.uuid().safeParse(url.searchParams.get("id"));

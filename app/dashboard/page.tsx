@@ -50,7 +50,7 @@ export default async function DashboardPage({
             .order("report_month").order("entry->>id").range(offset, offset + 999);
           return { rows: (result.data ?? []).map(row => row.entry) as LedgerEntry[], count: result.count, error: !!result.error };
         }),
-        db.from("transactions").select("*").eq("user_id", user.id)
+        db.from("transactions").select("id,revision,account_id,tag_ids,category_id,wallet_id,type,amount,description,date,time,bill_date,paid_date,report_month,to_account_id,attribution,personal_amount,review_status").eq("user_id", user.id)
           .gte("report_month", `${year}-01`).lte("report_month", `${year}-12`)
           .order("date", { ascending: false }).order("time", { ascending: false, nullsFirst: false }).order("id").limit(5),
         db.from("tags").select("id,name").eq("user_id", user.id).limit(501),
@@ -77,7 +77,7 @@ export default async function DashboardPage({
     ] = await Promise.all([
       db
         .from("transactions")
-        .select("*")
+        .select("id,revision,account_id,tag_ids,category_id,wallet_id,type,amount,description,date,time,bill_date,paid_date,report_month,to_account_id,attribution,personal_amount,review_status")
         .eq("user_id", user.id)
         .eq("report_month", month)
         .order("date", { ascending: false })
@@ -88,7 +88,7 @@ export default async function DashboardPage({
         .eq("user_id", user.id),
       db
         .from("budgets")
-        .select("*")
+        .select("category_id,amount,period,start_date")
         .eq("user_id", user.id)
         .eq("period", "monthly"),
       db

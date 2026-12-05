@@ -37,34 +37,8 @@ export type Receivable = {
   outstanding: string | number;
   revision: number;
 };
-export type ImportBatch = {
-  id: string;
-  name: string;
-  revision: number;
-  state: "staged" | "committed";
-  rows: {
-    source_row: number;
-    source: string;
-    entry: Entry | null;
-    status: "ready" | "duplicate" | "exception";
-    reason?: string;
-    matches?: {
-      id?: string;
-      date?: string;
-      description?: string;
-      amount?: string;
-      source?: string;
-    }[];
-  }[];
-  result?: {
-    transactions: WorkspaceTransaction[];
-    decisions: { source_row: number; decision: string }[];
-  };
-};
 export type Workspace = {
   accounts: WorkspaceAccount[];
-  wallets: WorkspaceAccount[];
-  categories: { id: string; name: string; type: string }[];
   transactions: WorkspaceTransaction[];
   installment_plans: InstallmentPlan[];
   installment_balances: InstallmentItem[];
@@ -73,13 +47,6 @@ export type Workspace = {
     item_id: string;
     transaction_id: string;
   }[];
-  receivable_balances: Receivable[];
-  receivable_collections: {
-    id: string;
-    receivable_id: string;
-    transaction_id: string;
-  }[];
-  import_batches: ImportBatch[];
   balance_reconciliations: {
     id: string;
     target_id: string;
@@ -94,15 +61,10 @@ export type Workspace = {
 };
 export const emptyWorkspace: Workspace = {
   accounts: [],
-  wallets: [],
-  categories: [],
   transactions: [],
   installment_plans: [],
   installment_balances: [],
   installment_payments: [],
-  receivable_balances: [],
-  receivable_collections: [],
-  import_batches: [],
   balance_reconciliations: [],
 };
 export function useFinanceWorkspace(demo = false) {

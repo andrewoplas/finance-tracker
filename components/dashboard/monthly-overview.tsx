@@ -29,9 +29,12 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { spentByCategory } from "@/lib/finance/budget";
+import { ActivityTabs } from "@/components/layout/activity-tabs";
 
 export type OverviewData = {
   netWorth?: NetWorth;
+  /** SMS and quick-log items waiting in To review; null when unavailable. */
+  reviewCount?: number | null;
   tags?: { id: string; name: string }[];
   tagsAvailable?: boolean;
   entries: LedgerEntry[];
@@ -171,10 +174,11 @@ export function MonthlyOverview({
         </div>
       )}
       <header className="overview-header">
-        <h1>{view === "transactions" ? "Transactions" : view === "analysis" ? "Planning" : view === "reflection" ? "Monthly reflection" : "Overview"}</h1>
+        <h1>{view === "transactions" ? "Activity" : view === "analysis" ? "Plan" : view === "reflection" ? "Monthly review" : "Home"}</h1>
         <PeriodPicker month={month} selectedYear={year} allowYear={view === "overview"} />
       </header>
       {view === "analysis" && <PlanningTabs demo={demo} />}
+      {view === "transactions" && <ActivityTabs demo={demo} />}
       {view === "transactions" && !demo && <TransactionTools entries={entries} accounts={data.accounts} categories={transactionCategories} />}
       {notice && (
         <div role="status" className="notice">
@@ -204,6 +208,20 @@ export function MonthlyOverview({
               {data.partial}
             </div>
           )}
+          {view === "overview" && !year && <div className="home-strip">
+            {(() => {
+              const worth = data.netWorth;
+              const value = !worth ? "—" : worth.status === "ready" ? money(worth.total) : worth.status === "empty" ? "Add an account" : `Check ${worth.unknownCount} ${worth.unknownCount === 1 ? "balance" : "balances"}`;
+              const body = <><span className="home-strip-label">Net worth</span><b>{value}</b><small>{worth?.status === "ready" ? `Across ${worth.accountCount} ${worth.accountCount === 1 ? "account" : "accounts"}` : "Open Accounts"}</small></>;
+              return demo ? <div className="home-strip-item">{body}</div> : <Link className="home-strip-item" href="/dashboard/accounts">{body}<ChevronRight size={16} aria-hidden="true" /></Link>;
+            })()}
+            <Link className="home-strip-item" href={`${base}/inbox`}>
+              <span className="home-strip-label">To review</span>
+              <b>{data.reviewCount == null ? "View" : data.reviewCount}</b>
+              <small>SMS and quick-log items</small>
+              <ChevronRight size={16} aria-hidden="true" />
+            </Link>
+          </div>}
           {view === "overview" && <>
             <SpendingInsights tags={data.tags} year={year} entries={reportEntries} month={month} today={manilaToday()} budget={budget} categories={transactionCategories} planHref={demo ? `/demo?month=${month}&view=analysis` : `/dashboard/budgets?month=${month}`} />
             {!year && <MonthlyLink loadedMonth={month} className="review-link" href={route("transactions", "pending")}><span>Needs review · includes attribution</span><span><b className="review-count">{pending.length}</b><ChevronRight size={16}/></span></MonthlyLink>}

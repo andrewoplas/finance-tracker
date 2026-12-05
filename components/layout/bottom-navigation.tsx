@@ -2,7 +2,8 @@
 import { MonthlyLink as Link } from "@/components/dashboard/monthly-link";
 import {usePathname,useSearchParams,useRouter} from 'next/navigation'
 import {useEffect,useRef,useState} from 'react'
-import {Home,ArrowLeftRight,CalendarDays,BarChart3,Settings,Inbox,Plus,X} from 'lucide-react'
+import {Plus,X} from 'lucide-react'
+import {navPlaces} from './nav-items'
 import {Drawer,DrawerContent,DrawerHeader,DrawerTitle,DrawerDescription} from '@/components/ui/drawer'
 import {TransactionInspector} from '@/components/transactions/transaction-inspector'
 import {ShorthandEntry} from '@/components/transactions/shorthand-entry'
@@ -13,19 +14,12 @@ import {toast} from 'sonner'
 type Context={tags?:{id:string;name:string}[];tagsAvailable?:boolean;accounts:{id:string;name:string}[];categories:{id:string;name:string}[]}
 export function BottomNavigation({demo=false}:{demo?:boolean}){
  const pathname=usePathname(),search=useSearchParams(),router=useRouter();
- const base=demo?'/demo':'/dashboard',open=search.get('entry')==='1';
+ const open=search.get('entry')==='1';
  const launched=useRef(false),trigger=useRef<HTMLButtonElement>(null);
  const [liveContext,setContext]=useState<Context|null>(null),[error,setError]=useState(''),[parsed,setParsed]=useState<LedgerEntry|null>(null);
  const context=demo?{accounts:[{id:'10000000-0000-4000-8000-000000000001',name:'Everyday account'}],categories:demoCategories}:liveContext;
- const month=search.get('month'),suffix=month?`month=${month}&`:'';
- const tabs=[
-  {name:'Overview',href:`${base}?${suffix}view=overview`,icon:Home,active:pathname===base&&(!search.get('view')||search.get('view')==='overview')},
-  {name:'Transactions',href:`${base}?${suffix}view=transactions`,icon:ArrowLeftRight,active:pathname===base&&search.get('view')==='transactions'},
-  {name:'Planning',href:`${base}?${suffix}view=analysis`,icon:CalendarDays,active:(pathname===base&&search.get('view')==='analysis')||['plans','budgets','recurring'].some(p=>pathname===`${base}/${p}`)},
-  {name:'Reports',href:demo?`${base}?${suffix}view=reflection`:`/dashboard/reports${month ? `?month=${month}` : ''}`,icon:BarChart3,active:pathname.endsWith('/reports')||(pathname===base&&search.get('view')==='reflection')},
-  {name:'Inbox',href:`${base}/inbox`,icon:Inbox,active:pathname===`${base}/inbox`},
-  ...(!demo?[{name:'Settings',href:'/dashboard/settings',icon:Settings,active:['/dashboard/settings','/dashboard/accounts'].includes(pathname)}]:[]),
- ];
+ const month=search.get('month');
+ const tabs=navPlaces({pathname,view:search.get('view'),month,demo});
  useEffect(()=>{
   if(!open)return;
   let active=true;

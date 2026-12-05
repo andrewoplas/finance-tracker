@@ -3,12 +3,7 @@ import { demoEntries, demoCategories } from "@/lib/finance/demo";
 import { isReportYear } from "@/lib/finance/year-report";
 import { monthOnly } from "@/lib/finance/core";
 import Link from "next/link";
-import {
-  LayoutDashboard,
-  ArrowLeftRight,
-  CalendarDays,
-  Inbox,
-} from "lucide-react";
+import { navPlaces } from "@/components/layout/nav-items";
 export default async function DemoPage({
   searchParams,
 }: {
@@ -24,11 +19,9 @@ export default async function DemoPage({
       <aside className="demo-sidebar">
         <Link className="demo-logo" href="/demo">Finance</Link>
         <nav aria-label="Main navigation">
-          <Link className={!query.view || query.view === "overview" ? "active" : ""} href={`/demo?month=${month}`}><LayoutDashboard size={18}/> Overview</Link>
-          <Link className={query.view === "transactions" ? "active" : ""} href={`/demo?month=${month}&view=transactions`}><ArrowLeftRight size={18}/> Transactions</Link>
-          <Link className={query.view === "analysis" ? "active" : ""} href={`/demo?month=${month}&view=analysis`}><CalendarDays size={18}/> Planning</Link>
-          <Link href={`/demo?month=${month}&view=reflection`}>Reports & reflection</Link>
-          <Link href="/demo/inbox"><Inbox size={18}/> Inbox</Link>
+          {navPlaces({ pathname: "/demo", view: query.view ?? null, month, demo: true }).map(place => (
+            <Link key={place.name} className={place.active ? "active" : ""} aria-current={place.active ? "page" : undefined} href={place.href}><place.icon size={18} aria-hidden="true" /> {place.name}</Link>
+          ))}
         </nav>
         <div className="sidebar-note"><small>Synthetic preview<br/>No account connected</small><Link href="/login">Sign in</Link></div>
       </aside>

@@ -4,8 +4,9 @@ import { formatCurrency } from '@/lib/constants'
 import { AccountList } from '@/components/accounts/account-list'
 import { AddAccountButton } from '@/components/accounts/add-account-button'
 import { PageTransition } from '@/components/ui/page-transition'
-import { Wallet } from 'lucide-react'
+import { ChevronRight, Wallet } from 'lucide-react'
 import { redirect } from 'next/navigation'
+import Link from 'next/link'
 
 export default async function AccountsPage() {
   const supabase = await createClient()
@@ -36,6 +37,8 @@ export default async function AccountsPage() {
             </p>
           </div>
       } action={<AddAccountButton />} />
+
+      <Link className="review-link surface" href="/dashboard/plans#reconcile"><span>Match balances against a statement or counted cash</span><ChevronRight size={16} aria-hidden="true" /></Link>
 
       {/* Active Accounts */}
       <AccountList accounts={activeAccounts} />

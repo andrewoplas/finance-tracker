@@ -46,7 +46,7 @@ export default async function SettingsPage() {
       </section>
       <section id="organization" className="settings-group" aria-labelledby="organization-title">
         <div className="settings-group-heading"><h2 id="organization-title">Organization</h2><p>Keep your accounts and transactions organized.</p></div>
-        <section className="surface"><SettingsHeading icon="accounts" title="Accounts" description="Manage your bank, cash, and card balances." /><Link className="text-button settings-link" href="/dashboard/accounts">Manage accounts <ArrowUpRight size={16} aria-hidden="true" /></Link></section>
+        <section className="surface"><SettingsHeading icon="accounts" title="Accounts" description="Manage your bank, cash, and card balances." /><Link className="text-button settings-link" href="/dashboard/accounts">Manage accounts <ArrowUpRight size={16} aria-hidden="true" /></Link><Link className="text-button settings-link" href="/dashboard/plans#reconcile">Match balances <ArrowUpRight size={16} aria-hidden="true" /></Link></section>
         <CategoryManager categories={categories || []} />
         <TagManager tags={tags.error || (tags.data?.length ?? 0)>500 ? [] : tags.data ?? []} available={!tags.error && (tags.data?.length ?? 0)<=500} />
       </section>

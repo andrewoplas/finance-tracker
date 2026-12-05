@@ -5,50 +5,27 @@ import { BrandLogo } from "./brand-logo";
 import { MonthlyLink as Link } from "@/components/dashboard/monthly-link";
 import { usePathname, useSearchParams } from 'next/navigation'
 import { cn } from '@/lib/utils'
-import {
-  LayoutDashboard,
-  ArrowLeftRight,
-  BarChart3,
-  Target,
-  Settings,
-  Inbox,
-  LogOut,
-  Menu,
-
-} from 'lucide-react'
+import { Settings, Landmark, LogOut } from 'lucide-react'
+import { navPlaces } from './nav-items'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { useState } from 'react'
 import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 
-const navItems = [
-  { href: '/dashboard', label: 'Overview', icon: LayoutDashboard },
-  { href: '/dashboard?view=transactions', label: 'Transactions', icon: ArrowLeftRight },
-  { href: '/dashboard?view=analysis', label: 'Planning', icon: Target },
-  { href: '/dashboard/reports', label: 'Reports', icon: BarChart3 },
-  { href: '/dashboard/inbox', label: 'Inbox', icon: Inbox },
+const secondaryItems = [
+  { href: '/dashboard/accounts', label: 'Accounts', icon: Landmark },
+  { href: '/dashboard/settings', label: 'Settings', icon: Settings },
 ];
-const bottomNavItems = [{ href: '/dashboard/settings', label: 'Settings', icon: Settings }];
 
-function NavContent({ onItemClick }: { onItemClick?: () => void }) {
+function NavContent({ onItemClick, secondaryOnly = false }: { onItemClick?: () => void; secondaryOnly?: boolean }) {
   const pathname = usePathname()
   const search = useSearchParams()
-  const monthlyHref = (href: string) => {
-    if (!search.get('month') || !['/dashboard', '/dashboard/reports'].includes(href.split('?')[0])) return href;
-    const [path, query] = href.split('?');
-    const params = new URLSearchParams(query);
-    params.set('month', search.get('month')!);
-    return `${path}?${params}`;
-  }
-  const isCurrent = (href: string) => {
-    const [path, query] = href.split('?');
-    if (href === '/dashboard?view=analysis' && ['/dashboard/plans','/dashboard/budgets','/dashboard/recurring'].includes(pathname)) return true;
-    if (href === '/dashboard/settings' && pathname === '/dashboard/accounts') return true;
-    if (href === '/dashboard/reports' && pathname === '/dashboard' && search.get('view') === 'reflection') return true;
-    if (pathname !== path) return false;
-    return path !== '/dashboard' || (search.get('view') || 'overview') === (new URLSearchParams(query).get('view') || 'overview');
-  };
+  const navItems = navPlaces({ pathname, view: search.get('view'), month: search.get('month') })
+    .map(place => ({ href: place.href, label: place.name, icon: place.icon, active: place.active }))
+  const bottomNavItems = secondaryItems.map(item => ({ ...item, active: pathname === item.href }))
+  const monthlyHref = (href: string) => href
+  const isCurrent = (href: string) => [...navItems, ...bottomNavItems].find(item => item.href === href)?.active ?? false
   const router = useRouter()
   const supabase = createClient()
 
@@ -60,7 +37,7 @@ function NavContent({ onItemClick }: { onItemClick?: () => void }) {
   return (
     <div className="finance-nav flex flex-col h-full min-h-0">
       {/* Main Navigation */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4">
+      {!secondaryOnly && <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 py-4">
         <div className="space-y-1">
           {navItems.map((item) => {
             const isActive = isCurrent(item.href)
@@ -92,16 +69,17 @@ function NavContent({ onItemClick }: { onItemClick?: () => void }) {
           })}
         </div>
 
-      </nav>
+      </nav>}
 
       {/* Bottom Section */}
-      <div className="px-3 py-4 border-t border-border/50">
+      <div className={cn('px-3 py-4', !secondaryOnly && 'border-t border-border/50')}>
         {bottomNavItems.map((item) => {
           const isActive = isCurrent(item.href)
           return (
             <Link
               key={item.href}
               href={monthlyHref(item.href)}
+              aria-current={isActive ? 'page' : undefined}
               onClick={onItemClick}
               className={cn(
                 'flex items-center gap-3 px-3 py-2.5 rounded-md text-sm group',
@@ -149,17 +127,17 @@ export function Sidebar() {
         <Logo />
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
-            <Button aria-label="Open navigation" variant="ghost" size="icon" className="rounded-xl hover:bg-accent">
-              <Menu className="h-5 w-5" />
+            <Button aria-label="Accounts, settings and sign out" variant="ghost" size="icon" className="rounded-xl hover:bg-accent">
+              <Settings className="h-5 w-5" />
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="w-72 p-0 border-r-0">
-            <SheetTitle className="sr-only">Main navigation</SheetTitle>
-            <SheetDescription className="sr-only">Navigate your Finance workspace.</SheetDescription>
+          <SheetContent side="right" className="w-72 p-0 border-l-0">
+            <SheetTitle className="sr-only">Accounts and settings</SheetTitle>
+            <SheetDescription className="sr-only">Accounts, settings and sign out. The main places are in the tab bar.</SheetDescription>
             <div className="p-5 border-b border-border/50">
               <Logo />
             </div>
-            <NavContent onItemClick={() => setOpen(false)} />
+            <NavContent secondaryOnly onItemClick={() => setOpen(false)} />
           </SheetContent>
         </Sheet>
       </header>

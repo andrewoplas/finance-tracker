@@ -14,6 +14,8 @@ import {
   type LedgerEntry,
 } from "@/lib/finance/core";
 import { monthlyLimits } from "@/lib/finance/budget";
+import { netWorth } from "@/lib/finance/net-worth";
+import { withVerifiedBalance } from "@/lib/finance/balances";
 
 export default async function DashboardPage({
   searchParams,
@@ -74,6 +76,8 @@ export default async function DashboardPage({
       reporting,
       installments,
       tags,
+      quickInbox,
+      smsInbox,
     ] = await Promise.all([
       db
         .from("transactions")
@@ -99,7 +103,7 @@ export default async function DashboardPage({
         .gte("next_date", manilaToday())
         .order("next_date")
         .limit(4),
-      db.from("accounts").select("id,name").eq("user_id", user.id).limit(1001),
+      db.from("accounts").select("id,name,balance,opening_balance,is_archived").eq("user_id", user.id).limit(1001),
       db
         .from("finance_report_rows")
         .select("entry")
@@ -114,6 +118,9 @@ export default async function DashboardPage({
         .order("due_date")
         .limit(4),
       db.from("tags").select("id,name").eq("user_id", user.id).order("name").limit(501),
+      // Head-only counts for Home's "To review"; either table may not be activated.
+      db.from("quick_log_inbox").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("state", "needs_review"),
+      db.from("card_sms_inbox").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("state", "needs_review"),
     ]);
     if (
       reporting.error ||
@@ -160,6 +167,8 @@ export default async function DashboardPage({
     }));
     data.reportEntries = reporting.data!.map((r) => r.entry) as LedgerEntry[];
     data.accounts = accounts.data.map(({ id, name }) => ({ id, name }));
+    data.netWorth = netWorth(accounts.data.map((account) => ({ ...withVerifiedBalance(account), is_archived: !!account.is_archived })));
+    data.reviewCount = quickInbox.error || smsInbox.error ? null : (quickInbox.count ?? 0) + (smsInbox.count ?? 0);
     data.tags = tags.error || (tags.data?.length ?? 0)>500 ? [] : tags.data ?? [];
     data.tagsAvailable = !tags.error && (tags.data?.length ?? 0)<=500;
     data.commitments = (commitments.data ?? []).map((c) => ({

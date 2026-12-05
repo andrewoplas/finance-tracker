@@ -3,10 +3,12 @@ import { createClient } from '@/lib/supabase/server'
 import { PageHeading } from '@/components/layout/page-heading'
 import { BudgetList } from '@/components/budgets/budget-list'
 import { AddBudgetButton } from '@/components/budgets/add-budget-button'
+import { redirect } from 'next/navigation'
 
 export default async function BudgetsPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
 
   // Get budgets with categories
   const { data: budgets } = await supabase
@@ -15,7 +17,7 @@ export default async function BudgetsPage() {
       *,
       category:categories(name, icon, color)
     `)
-    .eq('user_id', user?.id)
+    .eq('user_id', user.id)
 
   // Get current month expenses by category
   const startOfMonth = new Date()
@@ -25,7 +27,7 @@ export default async function BudgetsPage() {
   const { data: transactions } = await supabase
     .from('transactions')
     .select('category_id, amount')
-    .eq('user_id', user?.id)
+    .eq('user_id', user.id)
     .eq('type', 'expense')
     .gte('date', startOfMonth.toISOString().split('T')[0])
 

@@ -26,10 +26,15 @@ export function ProfileSettings({ profile, userEmail }: ProfileSettingsProps) {
   const handleSave = async () => {
     setLoading(true)
 
+    if (!profile) {
+      toast.error('Profile not loaded yet')
+      setLoading(false)
+      return
+    }
     const { error } = await supabase
       .from('profiles')
       .update({ display_name: displayName })
-      .eq('id', profile?.id)
+      .eq('id', profile.id)
 
     if (error) {
       toast.error('Failed to update profile')

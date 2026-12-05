@@ -30,7 +30,7 @@ export async function POST(request:Request,context:Context){
    if(!parsed.success)return json({error:'Approve expense-write access before creating a key'},400);
    const token=`ft_quick_${randomBytes(32).toString('hex')}`;
    const {data,error}=await db.rpc('manage_quick_log_credential',{p_action:'create',p_values:{label:parsed.data.label,token_hash:createHash('sha256').update(token).digest('hex')}});
-   return error?json({error:'Could not create key; check activation and unused keys'},422):json({...data,token},201);
+   return error?json({error:'Could not create key; check activation and unused keys'},422):json({...(data as Record<string,unknown>),token},201);
   }
   if(action==='revoke-key'){
    const parsed=z.object({id:z.uuid()}).strict().safeParse(body);if(!parsed.success)return json({error:'Invalid key'},400);

@@ -10,25 +10,27 @@ import { CategoryManager } from '@/components/settings/category-manager'
 import { ProfileSettings } from '@/components/settings/profile-settings'
 import { SettingsHeading } from '@/components/settings/settings-heading'
 import { ArrowUpRight } from 'lucide-react'
+import { redirect } from 'next/navigation'
 
 export default async function SettingsPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
 
   const { data: profile } = await supabase
     .from('profiles')
     .select('*')
-    .eq('id', user?.id)
+    .eq('id', user.id)
     .single()
 
   const { data: categories } = await supabase
     .from('categories')
     .select('*')
-    .eq('user_id', user?.id)
+    .eq('user_id', user.id)
     .order('type')
     .order('name')
 
-  const tags = await supabase.from("tags").select("id,name").eq("user_id", user?.id).order("name").limit(501)
+  const tags = await supabase.from("tags").select("id,name").eq("user_id", user.id).order("name").limit(501)
 
   return (
     <div className="brand-page settings-page">

@@ -98,7 +98,7 @@ export async function getFrequentTransactions(limit = 5): Promise<FrequentTransa
       const account = transaction.account_id ? accountsMap.get(transaction.account_id) : null
 
       return {
-        description: transaction.description,
+        description: transaction.description ?? '',
         amount: Number(transaction.amount),
         type: transaction.type,
         category_id: transaction.category_id,

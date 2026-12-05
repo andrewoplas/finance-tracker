@@ -5,19 +5,21 @@ import { AccountList } from '@/components/accounts/account-list'
 import { AddAccountButton } from '@/components/accounts/add-account-button'
 import { PageTransition } from '@/components/ui/page-transition'
 import { Wallet } from 'lucide-react'
+import { redirect } from 'next/navigation'
 
 export default async function AccountsPage() {
   const supabase = await createClient()
   
   const { data: { user } } = await supabase.auth.getUser()
-  
+  if (!user) redirect('/login')
+
   const { data: accounts, error } = await supabase
     .from('accounts')
     .select('*')
-    .eq('user_id', user?.id)
+    .eq('user_id', user.id)
     .order('created_at', { ascending: true })
 
-  if(error||!user)return <div className="surface" role="alert"><h2>Accounts could not load</h2><p>Your balances have not been replaced with zero.</p><a href="/dashboard/accounts">Retry</a></div>
+  if(error)return <div className="surface" role="alert"><h2>Accounts could not load</h2><p>Your balances have not been replaced with zero.</p><a href="/dashboard/accounts">Retry</a></div>
   const activeAccounts = accounts?.filter(a => !a.is_archived) || []
   const archivedAccounts = accounts?.filter(a => a.is_archived) || []
   const totalBalance = activeAccounts.reduce((sum, acc) => sum + Number(acc.balance), 0)

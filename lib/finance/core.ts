@@ -88,6 +88,11 @@ export const expenseWriteSchema = entrySchema.superRefine((entry, ctx) => {
     ctx.addIssue({ code: "custom", path: ["category_id"], message: "Choose a category for this expense" });
 });
 export type Entry = z.infer<typeof entrySchema>;
+/** PostgREST returns numeric columns as JSON numbers; ledger math needs exact
+ * decimal strings, so convert database rows before treating them as entries. */
+export function ledgerRow<T extends { amount: number | string; personal_amount?: number | string | null }>(row: T) {
+  return { ...row, amount: String(row.amount), personal_amount: row.personal_amount == null ? "0.00" : String(row.personal_amount) };
+}
 export type LedgerEntry = Entry & {
   id: string;
   revision: number;

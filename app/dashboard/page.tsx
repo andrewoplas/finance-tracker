@@ -11,6 +11,7 @@ import {
   monthOnly,
   minor,
   decimal,
+  ledgerRow,
   type LedgerEntry,
 } from "@/lib/finance/core";
 
@@ -57,7 +58,7 @@ export default async function DashboardPage({
       if (recent.error || categories.error || accounts.error || !accounts.data || accounts.data.length > 1000) throw new Error("The yearly overview could not load completely.");
       data.transactionCategories = categories.data ?? [];
       data.reportEntries = rows;
-      data.entries = recent.data ?? [];
+      data.entries = (recent.data ?? []).map(ledgerRow) as LedgerEntry[];
       data.tags = !tags.error && (tags.data?.length ?? 0) <= 500 ? tags.data ?? [] : [];
       data.tagsAvailable = !tags.error && (tags.data?.length ?? 0) <= 500;
       data.accounts = accounts.data.map(({ id, name }) => ({ id, name }));
@@ -175,12 +176,12 @@ export default async function DashboardPage({
     }));
     data.commitments = [
       ...data.commitments,
-      ...(installments.data ?? []).map((item) => ({
+      ...(installments.data ?? []).flatMap((item) => item.id && item.due_date ? [{
         id: item.id,
         description: "Card installment · remaining due",
         amount: String(item.remaining),
         next_date: item.due_date,
-      })),
+      }] : []),
     ]
       .sort((a, b) => a.next_date.localeCompare(b.next_date))
       .slice(0, 4);

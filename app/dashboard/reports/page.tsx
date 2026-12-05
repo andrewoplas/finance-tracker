@@ -8,6 +8,7 @@ import {
   type LedgerEntry,
 } from "@/lib/finance/core";
 import Link from "next/link";
+import { redirect } from 'next/navigation'
 const money = (minor: number) =>
   new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(
     minor / 100,
@@ -24,17 +25,18 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const {
     data: { user },
   } = await db.auth.getUser();
+  if (!user) redirect('/login');
   const [{ data, error }, reflection] = await Promise.all([
     db
     .from("finance_report_rows")
     .select("entry")
-    .eq("user_id", user?.id)
+    .eq("user_id", user.id)
     .gte("report_month", months[5])
     .lte("report_month", month)
     .limit(1001),
-    db.from('retro_plans').select('notes').eq('user_id', user?.id).eq('month', month).maybeSingle(),
+    db.from('retro_plans').select('notes').eq('user_id', user.id).eq('month', month).maybeSingle(),
   ]);
-  if (error || !user || !data || data.length > 1000)
+  if (error || !data || data.length > 1000)
     return (
       <div className="surface" role="alert">
         <h2>Reports unavailable</h2>
@@ -48,7 +50,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       </div>
     );
   const entries = data
-    .map((row) => row.entry)
+    .map((row) => row.entry as unknown as Record<string, unknown>)
     .map((t) => ({
       ...t,
       amount: String(t.amount),

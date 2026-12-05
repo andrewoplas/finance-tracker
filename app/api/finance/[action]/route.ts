@@ -8,6 +8,8 @@ import {
   type LedgerEntry,
 } from "@/lib/finance/core";
 import { NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Json } from "@/types/supabase";
 import { z } from "zod";
 import { logServerError } from "@/lib/server/log-error";
 
@@ -29,12 +31,14 @@ export async function GET(
   if (!user) return json({ error: "Unauthorized" }, 401);
   const { action } = await context.params;
   const url = new URL(request.url);
+  // Generic loaders below pick the table at runtime, so they use the untyped client.
+  const untyped = db as unknown as SupabaseClient;
   if (action === "context") {
-    const results = await Promise.all(
-      ["accounts", "categories", "wallets"].map((table) =>
-        db.from(table).select("*").eq("user_id", user.id),
-      ),
-    );
+    const results = await Promise.all([
+      db.from("accounts").select("*").eq("user_id", user.id),
+      db.from("categories").select("*").eq("user_id", user.id),
+      db.from("wallets").select("*").eq("user_id", user.id),
+    ] as const);
     const failedContext = results.find((r) => r.error);
     if (failedContext) {
       logServerError("finance.context", failedContext.error);
@@ -47,9 +51,9 @@ export async function GET(
       timezone: "Asia/Manila",
       currency: "PHP",
       today: manilaToday(),
-      accounts: results[0].data?.map(withVerifiedBalance),
+      accounts: results[0].data?.map((account) => withVerifiedBalance(account)),
       categories: results[1].data,
-      wallets: results[2].data?.map(withVerifiedBalance),
+      wallets: results[2].data?.map((wallet) => withVerifiedBalance(wallet)),
       integration:
         "Session-authenticated API; no external connector configured",
     });
@@ -70,7 +74,8 @@ export async function GET(
     ];
     const responses = await Promise.all(
       tables.map((table) =>
-        db.from(table).select("*").eq("user_id", user.id).limit(1001),
+        // Table names come from the fixed list above; rows are returned as-is.
+        untyped.from(table).select("*").eq("user_id", user.id).limit(1001),
       ),
     );
     const failedWorkspace = responses.find((r) => r.error);
@@ -110,7 +115,7 @@ export async function GET(
   if (action === "search" || action === "report") {
     const month = monthOnly.safeParse(url.searchParams.get("month"));
     if (!month.success) return json({ error: "Valid month required" }, 400);
-    const { data, error } = await db
+    const { data, error } = await untyped
       .from(action === "report" ? "finance_report_rows" : "transactions")
       .select("*")
       .eq("user_id", user.id)
@@ -190,6 +195,6 @@ export async function POST(
       : json({ saved: true });
   }
   return financialOperation(action, body, request.headers.get("x-finance-preview"),
-    async args => { const result = await db.rpc("commit_financial_operation", args); return {data: result.data, error: result.error}; },
+    async args => { const result = await db.rpc("commit_financial_operation", args as { request_id: string; operation: Json }); return {data: result.data, error: result.error}; },
   );
 }

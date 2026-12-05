@@ -44,7 +44,7 @@ export async function POST(request: Request, context: Context) {
       const {data,error} = await db.rpc('manage_card_sms_credential',{p_action:'create',p_values:{...settings,token_hash:createHash('sha256').update(token).digest('hex')}});
       if (error) return json({error:error.code==='P0001' ? error.message : 'Could not create the key. Check that SMS ingestion is activated.'},422);
       // Show once; the plaintext key is not stored in the app, database, or logs.
-      return json({...data,token},201);
+      return json({...(data as Record<string,unknown>),token},201);
     }
     if (action === 'revoke-key') {
       const parsed = z.object({id:z.uuid()}).strict().safeParse(body);

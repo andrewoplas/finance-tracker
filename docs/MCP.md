@@ -2,10 +2,10 @@
 
 The app serves the same six finance tools over MCP in two separate modes:
 
-| Mode | Route | Who it is for | Auth | Switch (default off, 404) |
+| Mode | Route | Who it is for | Auth | Availability |
 | --- | --- | --- | --- | --- |
 | Local | `/api/mcp` | A client on the same machine as a signed-in app | Cookie session (`auth.getUser()`), bearer rejected | `FINANCE_MCP_LOCAL_ENABLED`, `FINANCE_MCP_LOCAL_ORIGIN` |
-| Remote | `/api/mcp/remote` | An assistant such as Grok | `Authorization: Bearer ft_key_…` API key | `FINANCE_MCP_REMOTE_ENABLED=true` |
+| Remote | `/api/mcp/remote` | An assistant such as Grok | `Authorization: Bearer ft_key_…` API key | Always available with a valid key |
 
 Both use the official `@modelcontextprotocol/server` 2.3.1 SDK, serve modern `2026-07-28` discovery and legacy stateless initialization from one endpoint, build a fresh server per request (no MCP session), disable subscriptions, and cap request bodies at 100,000 bytes. Neither mode uses a service-role client.
 
@@ -26,7 +26,7 @@ Input schemas come from the existing strict Zod contracts. Amend, reverse, undo,
 
 Remote MCP uses the app's generic **API keys** (`ft_key_…`, Settings → Connections → API keys). Keys, scopes, the database function `public.api_request`, rate limits, the threat model and Drew's manual steps are documented once in [API.md](API.md); the REST API at `/api/v1/app` shares the same handler and write path.
 
-1. The route rejects the request unless `FINANCE_MCP_REMOTE_ENABLED` is exactly `true` (404), a browser `Origin` header (if any) equals the request's own origin (403), and the `Authorization` header is `Bearer ft_key_…` (401 with `WWW-Authenticate: Bearer`; one duplicated `Bearer ` prefix is tolerated).
+1. The route rejects the request unless a browser `Origin` header (if any) equals the request's own origin (403), and the `Authorization` header is `Bearer ft_key_…` (401 with `WWW-Authenticate: Bearer`; one duplicated `Bearer ` prefix is tolerated).
 2. `api_request(key, 'authenticate')` checks the key with the anon key and no session: unknown, revoked or expired → 401, rate limited → 429 with `Retry-After: 60`. Only then does the SDK see the request.
 3. Tools dispatch to `apiDispatch` (`lib/api/finance-api.ts`): reads call `api_request(key, 'context' | 'search' | 'report' | 'audit', args)`; preview and commit run `financialOperation` (Zod validation, digest), and commit then calls `api_request(key, 'commit', …)`, which needs a write key and runs `commit_financial_operation` as the owner with the JWT claims swapped in and restored.
 
@@ -71,7 +71,7 @@ Bind the server to localhost. The configured origin must be an exact origin with
 `npm test` (`tests/mcp.test.ts`) runs the official MCP client against both modes with an injected fetch (no TCP listener, no live Supabase):
 
 - Local mode: modern discovery, legacy initialization, preview/commit, wrong digest, idempotent retry without duplicate rows, wrong-owner account rejection, undo, strict arguments, malformed JSON, unknown tools, DELETE, and fail-closed cases (disabled, missing/revoked/unavailable session, hostile Origin, bearer header).
-- Remote mode, on a fresh PGlite database with **every** migration, calling `api_request` as the `anon` role with PostgREST-style anon claims in one transaction per call: bearer discovery (modern and legacy), owner-only context, a read key denied commit with nothing written, wrong-digest rejection, preview → commit, idempotent retry and idempotency-conflict without duplicate rows, search/report/audit scoped to the key owner, both directions of cross-owner account use rejected, undo restoring the balance, and the JWT claims restored after every call. Fail-closed cases: missing, malformed, wrong-prefix, unknown, revoked and expired keys (401 + `WWW-Authenticate`), hostile Origin (403), rate limit (429 + `Retry-After`, also on a direct RPC; 150 failing commits leave the counters at 120 and the last 30 return `rate_limited`, with no ledger or request rows), one duplicated `Bearer ` prefix accepted and two rejected, `anon` denied the key table, `manage_api_key` and `commit_financial_operation`, owner IDs in arguments rejected, and the real route module returning 404 when the flag is unset or `false`.
+- Remote mode, on a fresh PGlite database with **every** migration, calling `api_request` as the `anon` role with PostgREST-style anon claims in one transaction per call: bearer discovery (modern and legacy), owner-only context, a read key denied commit with nothing written, wrong-digest rejection, preview → commit, idempotent retry and idempotency-conflict without duplicate rows, search/report/audit scoped to the key owner, both directions of cross-owner account use rejected, undo restoring the balance, and the JWT claims restored after every call. Fail-closed cases: missing, malformed, wrong-prefix, unknown, revoked and expired keys (401 + `WWW-Authenticate`), hostile Origin (403), rate limit (429 + `Retry-After`, also on a direct RPC; 150 failing commits leave the counters at 120 and the last 30 return `rate_limited`, with no ledger or request rows), one duplicated `Bearer ` prefix accepted and two rejected, `anon` denied the key table, `manage_api_key` and `commit_financial_operation`, owner IDs in arguments rejected, and the real route module requiring a bearer key without deployment opt-in.
 
 Not covered: a live PostgREST/Supabase Auth stack, Supabase's `auth.uid()` reading the claims in production (the test stub mirrors its definition), a real Grok client, and deployed rate-limit behaviour under concurrency.
 

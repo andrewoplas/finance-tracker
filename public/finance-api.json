@@ -66,7 +66,7 @@
             }
           },
           "404": {
-            "description": "API disabled on this server, or unknown operation",
+            "description": "Unknown API route or operation",
             "content": {
               "application/json": {
                 "schema": {
@@ -159,7 +159,7 @@
             }
           },
           "404": {
-            "description": "API disabled on this server, or unknown operation",
+            "description": "Unknown API route or operation",
             "content": {
               "application/json": {
                 "schema": {
@@ -252,7 +252,7 @@
             }
           },
           "404": {
-            "description": "API disabled on this server, or unknown operation",
+            "description": "Unknown API route or operation",
             "content": {
               "application/json": {
                 "schema": {
@@ -345,7 +345,7 @@
             }
           },
           "404": {
-            "description": "API disabled on this server, or unknown operation",
+            "description": "Unknown API route or operation",
             "content": {
               "application/json": {
                 "schema": {
@@ -436,7 +436,7 @@
             }
           },
           "404": {
-            "description": "API disabled on this server, or unknown operation",
+            "description": "Unknown API route or operation",
             "content": {
               "application/json": {
                 "schema": {
@@ -527,7 +527,7 @@
             }
           },
           "404": {
-            "description": "API disabled on this server, or unknown operation",
+            "description": "Unknown API route or operation",
             "content": {
               "application/json": {
                 "schema": {

@@ -6,7 +6,6 @@ import { PGlite } from '@electric-sql/pglite';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { financeMcp } from '../lib/mcp/finance-server';
 import { financialOperation } from '../lib/finance/operation-service';
-import { remoteFinanceMcp } from '../lib/mcp/remote-finance';
 const origin = 'http://127.0.0.1:4317';
 const owner = '10000000-0000-4000-8000-000000000001';
 const other = '10000000-0000-4000-8000-000000000002';
@@ -205,9 +204,6 @@ test('remote MCP fails closed: missing, wrong, revoked, expired and rate-limited
     const doubled = await f.connect(`Bearer ${writeKey}`);
     assert.equal((await doubled.listTools()).tools.length, 6); await doubled.close();
 
-    const disabled = remoteFinanceMcp({ enabled: false, rpc: async () => { throw Error('not called'); } });
-    assert.equal((await disabled.fetch(req(bearer(writeKey)))).status, 404); await disabled.close();
-
     // Anon can reach only api_request: no key table, key management or direct commit.
     await f.db.exec(`begin;set local role anon;select set_config('request.jwt.claims','{"role":"anon"}',true);`);
     try {
@@ -224,16 +220,22 @@ test('remote MCP fails closed: missing, wrong, revoked, expired and rate-limited
   } finally { await f.endpoint.close(); await f.db.close(); }
 });
 
-test('remote MCP route returns 404 unless FINANCE_MCP_REMOTE_ENABLED is true', async () => {
-  const previous = process.env.FINANCE_MCP_REMOTE_ENABLED;
-  delete process.env.FINANCE_MCP_REMOTE_ENABLED;
+test('remote MCP and REST require a bearer key without deployment opt-in', async () => {
+  const previousUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const previousKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   try {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.invalid';
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'test-anon';
     const route = await import('../app/api/mcp/remote/route');
-    const response = await route.POST(new Request(`${remote}/api/mcp/remote`, { method: 'POST', headers: { authorization: `Bearer ${writeKey}`, 'content-type': 'application/json' }, body: '{}' }));
-    assert.equal(response.status, 404);
-    process.env.FINANCE_MCP_REMOTE_ENABLED = 'false';
-    assert.equal((await route.GET(new Request(`${remote}/api/mcp/remote`))).status, 404);
+    const response = await route.POST(new Request(`${remote}/api/mcp/remote`, { method: 'POST' }));
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get('www-authenticate'), 'Bearer');
+    const rest = await import('../app/api/v1/app/[action]/route');
+    const restResponse = await rest.POST(new Request(`${remote}/api/v1/app/commit`, { method: 'POST' }), { params: Promise.resolve({ action: 'commit' }) });
+    assert.equal(restResponse.status, 401);
+    assert.equal(restResponse.headers.get('www-authenticate'), 'Bearer');
   } finally {
-    if (previous === undefined) delete process.env.FINANCE_MCP_REMOTE_ENABLED; else process.env.FINANCE_MCP_REMOTE_ENABLED = previous;
+    if (previousUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL; else process.env.NEXT_PUBLIC_SUPABASE_URL = previousUrl;
+    if (previousKey === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY; else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = previousKey;
   }
 });

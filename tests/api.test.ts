@@ -13,7 +13,7 @@ const post = (key: string | null, action: string, body: unknown, extra: Record<s
 
 test('REST API: owner-scoped reads, read key denied commit, preview -> commit, idempotent retry, cross-owner denial and undo', async () => {
   const f = await apiFixture();
-  const api = financeRestApi({ enabled: true, rpc: f.rpc });
+  const api = financeRestApi(f.rpc);
   const call = async (request: Request) => { const response = await api(request, new URL(request.url).pathname.split('/').pop()!); return { status: response.status, body: await response.json() }; };
   try {
     const context = await call(get(readKey, 'context'));
@@ -69,9 +69,9 @@ test('REST API: owner-scoped reads, read key denied commit, preview -> commit, i
   } finally { await f.endpoint.close(); await f.db.close(); }
 });
 
-test('REST API fails closed: missing, wrong, revoked, expired keys, hostile Origin, body limit, disabled flag', async () => {
+test('REST API fails closed: missing, wrong, revoked, expired keys, hostile Origin, body limit', async () => {
   const f = await apiFixture();
-  const api = financeRestApi({ enabled: true, rpc: f.rpc });
+  const api = financeRestApi(f.rpc);
   try {
     for (const [request, status] of [
       [get(null, 'context'), 401],
@@ -89,21 +89,30 @@ test('REST API fails closed: missing, wrong, revoked, expired keys, hostile Orig
     }
     await f.db.query("update api_keys set expires_at=now()-interval '1 second' where id=$1", [f.ids.read]);
     assert.equal((await api(get(readKey, 'context'), 'context')).status, 401);
-    const disabled = financeRestApi({ enabled: false, rpc: async () => { throw Error('not called'); } });
-    assert.equal((await disabled(get(writeKey, 'context'), 'context')).status, 404);
   } finally { await f.endpoint.close(); await f.db.close(); }
 });
 
-test('REST route returns 404 unless FINANCE_API_ENABLED is true', async () => {
-  const previous = process.env.FINANCE_API_ENABLED;
-  delete process.env.FINANCE_API_ENABLED;
+test('REST creates income and credits the account only once after approval', async () => {
+  const f = await apiFixture();
+  const api = financeRestApi(f.rpc);
   try {
-    const route = await import('../app/api/v1/app/[action]/route');
-    const context = { params: Promise.resolve({ action: 'context' }) };
-    assert.equal((await route.GET(get(writeKey, 'context'), context)).status, 404);
-    process.env.FINANCE_API_ENABLED = 'false';
-    assert.equal((await route.POST(post(writeKey, 'preview', {}), { params: Promise.resolve({ action: 'preview' }) })).status, 404);
-  } finally {
-    if (previous === undefined) delete process.env.FINANCE_API_ENABLED; else process.env.FINANCE_API_ENABLED = previous;
-  }
+    const entry = { type: 'income', description: 'Synthetic salary', amount: '350.50', account_id: bank, date: '2026-12-07', report_month: '2026-12' };
+    const payload = { request_id: randomUUID(), operation: { action: 'create', entries: [entry] } };
+    const previewResponse = await api(post(writeKey, 'preview', payload), 'preview');
+    assert.equal(previewResponse.status, 200);
+    const { request_id, operation, digest, persisted } = await previewResponse.json();
+    assert.equal(persisted, false);
+    assert.equal(await f.count('transactions'), 0);
+
+    const commit = { request_id, operation, digest };
+    const save = () => api(post(writeKey, 'commit', commit), 'commit');
+    const first = await save();
+    assert.equal(first.status, 200);
+    const receipt = await first.json();
+    assert.equal(receipt.persisted, true);
+    assert.deepEqual(await (await save()).json(), receipt);
+    assert.equal(await f.balance(bank), 1350.50);
+    const rows = await f.db.query('select type, description from transactions');
+    assert.deepEqual(rows.rows, [{ type: 'income', description: 'Synthetic salary' }]);
+  } finally { await f.endpoint.close(); await f.db.close(); }
 });

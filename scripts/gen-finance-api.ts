@@ -24,7 +24,7 @@ const errors = {
   400: reply('Invalid input, unknown field or owner/user id supplied'),
   401: reply('Missing, invalid, revoked or expired API key'),
   403: reply('Read-only key used for commit, or foreign browser Origin'),
-  404: reply('API disabled on this server, or unknown operation'),
+  404: reply('Unknown API route or operation'),
   429: reply('Per-key rate limit; wait (Retry-After) and retry the identical request'),
   503: reply('Unavailable; a commit outcome may be unconfirmed, retry the identical request'),
 };

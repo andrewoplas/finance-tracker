@@ -29,6 +29,17 @@ const mcpProbe = String.raw`curl --fail-with-body https://finance.andrewoplas.co
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'`
 
+const incomeExample = JSON.stringify({
+  request_id: '<new-uuid>',
+  operation: {
+    action: 'create',
+    entries: [{
+      type: 'income', account_id: '<account-uuid>', amount: '350.50',
+      description: 'Freelance payment', date: '2026-12-07', report_month: '2026-12',
+    }],
+  },
+}, null, 2)
+
 export default function DocsPage() {
   return (
     <main className="mx-auto max-w-5xl px-5 pb-20 sm:px-10">
@@ -49,7 +60,6 @@ export default function DocsPage() {
             <h2>Connect Grok Bot</h2>
             <p>Use a remote MCP connection to give Grok Bot a set of named finance tools. For a bot that makes HTTP requests directly, follow the <a href="#rest">REST setup</a>.</p>
             <ol className="list-decimal space-y-3 pl-5 marker:font-semibold">
-              <li><strong>Enable remote MCP.</strong> In the Finance Tracker Vercel project, set <code>FINANCE_MCP_REMOTE_ENABLED=true</code> for Production and redeploy. Only the deployment owner needs to do this.</li>
               <li><strong>Create a key for the bot.</strong> Open <Link href="/dashboard/settings#api-keys" prefetch={false}>Settings → Connections → API keys</Link>. Choose <strong>Create an API key</strong>, label it “Grok Bot”, and start with <strong>Read only</strong> for reports and previews. Choose <strong>Read and write</strong> only when the bot should be able to change your ledger. Copy the key when it appears. It expires after 90 days and you can revoke it in Settings.</li>
               <li><strong>Add the connector.</strong> In the Grok Bot desktop app, open <strong>Connect apps → Add a custom connector</strong>. Enter “Finance Tracker” as the name, select <strong>Remote HTTPS</strong>, and use the values below. Replace the placeholder with your Finance key in the connector’s header settings, then choose <strong>Add plugin</strong>.</li>
             </ol>
@@ -73,14 +83,17 @@ export default function DocsPage() {
           </section>
           <section id="rest">
             <h2>Call the REST API</h2>
-            <p>For an HTTP client, enable <code>FINANCE_API_ENABLED=true</code> in Vercel Production and redeploy. Store the Finance key in your bot’s secrets as <code>FINANCE_API_KEY</code>. With that variable set in your shell, this request reads one month’s report:</p>
+            <p>Store the Finance key in your bot’s secrets as <code>FINANCE_API_KEY</code>. With that variable set in your shell, this request reads one month’s report:</p>
             <pre className="overflow-x-auto rounded-xl border bg-muted p-4 text-sm" tabIndex={0} aria-label="Example REST request"><code>{'curl --fail-with-body \\\n  -H "Authorization: Bearer $FINANCE_API_KEY" \\\n  "https://finance.andrewoplas.com/api/v1/app/report?month=2026-12"'}</code></pre>
-            <p>To preview a purchase, get your account and category IDs from <code>GET /api/v1/app/context</code>. Send a JSON body with a new <code>request_id</code> (UUID) and a <code>create</code> operation to <code>POST /api/v1/app/preview</code>, with <code>Content-Type: application/json</code>. The response includes the operation and its digest for an approved commit.</p>
+            <h3 className="text-lg font-semibold">Record income or an expense</h3>
+            <p>Get your account and category IDs from <code>GET /api/v1/app/context</code>. To preview income, send the example below to <code>POST /api/v1/app/preview</code> with the Bearer header and <code>Content-Type: application/json</code>. Replace the placeholders with a new UUID and the receiving account’s ID.</p>
+            <pre className="overflow-x-auto rounded-xl border bg-muted p-4 text-sm" tabIndex={0} aria-label="Example income preview body"><code>{incomeExample}</code></pre>
+            <p>For an expense, set <code>type</code> to <code>expense</code>, the paying account, and an expense <code>category_id</code>. Use a positive amount for either type. After checking the preview, send its <code>request_id</code>, <code>operation</code> and <code>digest</code> to <code>POST /api/v1/app/commit</code> with a write key. A successful save returns <code>persisted: true</code>.</p>
             <p>Use the <a href="/finance-api.json">Finance OpenAPI schema</a> for the request fields and response formats. A dedicated expense GPT uses the narrower <a href="/chatgpt-actions.json">expense Actions schema</a>.</p>
             <details className="rounded-xl border p-4">
               <summary className="cursor-pointer font-semibold">Connection errors</summary>
               <ul className="mt-3 list-disc space-y-2 pl-5">
-                <li><strong>404 · Disabled.</strong> Check the endpoint URL and enable its matching deployment setting. Redeploy after changing it.</li>
+                <li><strong>404 · Unknown route.</strong> Check the URL against the schema.</li>
                 <li><strong>401 · Unauthorized.</strong> Check the Bearer header and confirm the key is active in Settings.</li>
                 <li><strong>403 · Write access required.</strong> A read key can preview. To save an approved change, use a write key.</li>
                 <li><strong>429 · Rate limit.</strong> Wait for the interval in the Retry-After header before trying again.</li>

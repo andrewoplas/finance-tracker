@@ -125,13 +125,12 @@ export function apiDispatch(rpc: ApiRpc) {
 const failure = (status: number, message: string) => json({ error: message }, status);
 
 /**
- * Shared gate for API-key surfaces (MCP and REST): 404 when disabled, 403 for a
+ * Shared gate for API-key surfaces (MCP and REST): 403 for a
  * foreign browser Origin (Grok and HTTP clients send none), 401 without a
  * `Bearer ft_key_…`, then the database checks the key (401/429/503).
  * Returns a rejection Response, or the key's scope when the request may proceed.
  */
-export async function gateApiKey(request: Request, enabled: boolean, rpc: ApiRpc): Promise<Response | { scope: 'read' | 'write' }> {
-  if (!enabled) return failure(404, 'This API is disabled');
+export async function gateApiKey(request: Request, rpc: ApiRpc): Promise<Response | { scope: 'read' | 'write' }> {
   const origin = request.headers.get('origin');
   if (origin && origin !== new URL(request.url).origin) return failure(403, 'Origin rejected');
   const key = keyOf(request);
@@ -161,10 +160,10 @@ const readArgs: Record<string, string[]> = { context: [], search: ['month'], rep
  * (query parameters) and POST /api/v1/app/{preview,commit} (JSON; commit carries
  * the preview `digest`). Same gate, dispatch, validation and write path as MCP.
  */
-export function financeRestApi(deps: { enabled: boolean; rpc: ApiRpc }) {
-  const dispatch = apiDispatch(deps.rpc);
+export function financeRestApi(rpc: ApiRpc) {
+  const dispatch = apiDispatch(rpc);
   return async (request: Request, action: string): Promise<Response> => {
-    const gate = await gateApiKey(request, deps.enabled, deps.rpc);
+    const gate = await gateApiKey(request, rpc);
     if (gate instanceof Response) return gate;
     const headers = new Headers({ authorization: request.headers.get('authorization')!, 'content-type': 'application/json' });
     if (request.method === 'GET') {

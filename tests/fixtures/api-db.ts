@@ -53,7 +53,7 @@ export async function apiFixture() {
       return { data: null, error: { code: e.code, message: e.message } };
     }
   };
-  const endpoint = remoteFinanceMcp({ enabled: true, rpc });
+  const endpoint = remoteFinanceMcp(rpc);
   const connect = async (key: string | null, mode: 'auto' | 'legacy' = 'auto') => {
     const client = new Client({ name: 'synthetic-grok', version: '1' }, { versionNegotiation: { mode } });
     await client.connect(new StreamableHTTPClientTransport(new URL(`${remote}/api/mcp/remote`), {

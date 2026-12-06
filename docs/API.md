@@ -2,10 +2,10 @@
 
 One kind of key, minted in **Settings → Connections → API keys**, lets an assistant or script act on your finances without a browser session. The same key works on three surfaces:
 
-| Surface | Path | For | Switch |
+| Surface | Path | For | Availability |
 | --- | --- | --- | --- |
-| Remote MCP | `/api/mcp/remote` | Grok and other MCP clients (Streamable HTTP) | `FINANCE_MCP_REMOTE_ENABLED=true` (else 404) |
-| REST API | `/api/v1/app/{context,search,report,audit,preview,commit}` | ChatGPT Actions and other HTTP-action assistants, scripts | `FINANCE_API_ENABLED=true` (else 404) |
+| Remote MCP | `/api/mcp/remote` | Grok and other MCP clients (Streamable HTTP) | Always on; the key is required |
+| REST API | `/api/v1/app/{context,search,report,audit,preview,commit}` | ChatGPT Actions and other HTTP-action assistants, scripts | Always on; the key is required |
 | Expense shorthand | `/api/v1/chatgpt/{preview,commit}` | Dot / the expense GPT, the `finance-quick-log` skill | Always on; the key is required |
 
 Every request sends `Authorization: Bearer ft_key_<64 hex>`. The key alone selects the owner. Owner or user IDs in a request are rejected, never used.
@@ -108,14 +108,10 @@ Nothing below has been done: no migration applied, no environment variable set, 
 2. Deploy. The expense endpoints now require a key, so Dot and the expense GPT return 401 until step 4.
 3. Sign in and open Settings → Connections → API keys. Create a **write** key for Dot/the expense GPT and the local skill. Create a **read** key (and a separate write key only if needed) for Grok or other assistants. Copy each once.
 4. In the expense GPT editor, under Actions → Authentication, choose API Key → Bearer and paste the write key. Re-import `/chatgpt-actions.json` so it declares bearer auth. Put the same key in `~/.config/finance-tracker/api-key` (mode 600) or `FINANCE_API_KEY` for the skill.
-5. Optional, per surface: set `FINANCE_MCP_REMOTE_ENABLED=true` and/or `FINANCE_API_ENABLED=true` in production (Vercel) and redeploy. Then configure Grok (snippets above) or import `/finance-api.json` into a ChatGPT Action.
+5. Configure Grok with the remote MCP URL and a Finance API key. Direct REST clients can use the same bearer authentication.
 6. Verify: run the curl check, preview an expense, and make one live Grok call. For a write test, preview → commit a small entry, undo it, and check Transactions.
 7. Remove `FINANCE_DOT_TEST_KEY` from the hosting environment; nothing reads it any more. Keep `FINANCE_DOT_SERVER_KEY` only for card notifications. Delete any shared caller key you set up for the abandoned `hold/dot-caller-key` branch (environment variable or key file); the skill now reads `FINANCE_API_KEY` or `~/.config/finance-tracker/api-key`.
 8. Revoke unused keys in Settings and replace keys before their 90-day expiry.
-
-## Why REST has its own flag
-
-`FINANCE_API_ENABLED` (default off → 404) mirrors `FINANCE_MCP_REMOTE_ENABLED`. Both are full read/write surfaces that did not exist before, so each is switched on separately: you can turn on Grok without exposing REST, or switch one off by unsetting a variable and redeploying, without revoking keys. The expense endpoints have no flag. They were already live, and they stay live but now require a key, so adding a flag would only add another way to break Dot.
 
 ## Verification
 
@@ -123,7 +119,7 @@ Run locally with `npm test`: `tests/api.test.ts`, `tests/mcp.test.ts`, `tests/qu
 
 The tests use PGlite with every real migration and call `api_request` as `anon` with PostgREST-style claims, one transaction per call; claim restoration is checked after every call. They cover:
 
-- REST and MCP: discovery and auth (missing, wrong, revoked and expired keys, hostile Origin), a read key denied commit (route and database), preview → commit, wrong digest, idempotent retry without duplicate rows, cross-owner denial in both directions, owner-only reads, undo restoring the balance, strict parameters and body limit, and 404 with the flags off.
+- REST and MCP: discovery and auth (missing, wrong, revoked and expired keys, hostile Origin), a read key denied commit (route and database), preview → commit, wrong digest, idempotent retry without duplicate rows, cross-owner denial in both directions, owner-only reads, undo restoring the balance, strict parameters and body limit, and bearer challenges on both public routes.
 - Rate limit: 150 failing commits stop at 120 with no rows written.
 - Expense endpoints: an API key is required, read keys preview but cannot commit, the key owner decides the ledger, retries return the same receipt, duplicates are held for review, revocation works, and other credential types are refused.
 - Quick-log: `ft_quick_` `submit_quick_log` behaves exactly as before. The checked-in OpenAPI file matches the Zod contracts.

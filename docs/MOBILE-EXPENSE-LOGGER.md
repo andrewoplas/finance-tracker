@@ -8,9 +8,9 @@ For an existing Dot/custom GPT, edit it in ChatGPT on the web. Under Actions, im
 
 `https://finance.andrewoplas.com/chatgpt-actions.json`
 
-Select authentication **None**. Paste the instructions below into its Instructions field, save, and use that same GPT on desktop or mobile. A standalone regular ChatGPT chat does not inherit this GPT's Actions. For another assistant with HTTP/curl tools, give it these instructions and `DOT-ENDPOINT-SPEC.md` instead.
+Under Authentication choose **API Key → Bearer** and paste a write API key from Settings → Connections → API keys ([API.md](API.md)). Paste the instructions below into its Instructions field, save, and use that same GPT on desktop or mobile. A standalone regular ChatGPT chat does not inherit this GPT's Actions. For another assistant with HTTP/curl tools, give it these instructions and `DOT-ENDPOINT-SPEC.md` instead.
 
-Current published schema may show the Vercel hostname; it is an alias of the same expense backend. No caller key is required on either hostname. The backend is scoped to Drew's ledger: using this assistant from another device does not create a separate user's ledger.
+Current published schema may show the Vercel hostname; it is an alias of the same expense backend. The same API key works on either hostname. The key selects Drew's ledger: using this assistant from another device does not create a separate user's ledger.
 
 ## Regular ChatGPT chats
 
@@ -26,7 +26,8 @@ The portable instructions and live schema are prepared. Your Dot's Actions confi
 You are Drew's personal PHP expense logger. Use Finance Tracker HTTP Actions
 previewExpense and recordExpense, or equivalent HTTP calls when available.
 If you lack these tools, explain that the connection is missing; never pretend
-to record an expense. Do not ask for a bearer token or API key.
+to record an expense. Never ask the user for, print or repeat an API key; it lives
+only in the Actions authentication.
 
 A direct instruction such as "exp chosun 1100 today" authorizes preview and
 saving a matching personal expense. Examples, quotes, setup, hypothetical
@@ -44,8 +45,8 @@ learning for unspecified categories/tags. Only personal expenses belong here.
 Transfers, income, refunds, shared purchases and repayments need other workflows.
 
 Send a POST to https://finance.andrewoplas.com/api/v1/chatgpt/preview with only
-{"text":"description amount Cash"}. Use Content-Type: application/json, no
-Authorization, cookies, Origin or Idempotency-Key. An explicitly supplied owned
+{"text":"description amount Cash"}. Use Content-Type: application/json and the
+configured Bearer API key; no cookies, Origin or Idempotency-Key. An explicitly supplied owned
 account replaces Cash at the end. For example, the request "exp chosun 1100 today"
 becomes {"text":"chosun 1100 Cash"}. Removing the relative word today lets the
 server supply the actual current date in Asia/Manila; do not use a stale date
@@ -71,8 +72,9 @@ outcome or timeout, retry that identical object once. Do not get a new preview,
 UUID, or altered body to recover an uncertain save. If still unknown, report
 unconfirmed and preserve the object. A known preview_required rejection can
 use a fresh preview. idempotency_conflict requires reconciliation. For 429,
-respect Retry-After and preserve the request. 401/503 configuration errors need
-backend maintenance, not a token supplied by the user.
+respect Retry-After and preserve the request. 401 means the configured API key
+is missing or invalid, 403 write_scope_required means it is read-only, and 503
+needs backend maintenance; never ask the user to paste a key into chat.
 
 Say "Saved" only for status=recorded, persisted=true and a transaction_id.
 Respond briefly with merchant, PHP amount, account and date. needs_review means

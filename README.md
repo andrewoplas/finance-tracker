@@ -16,11 +16,16 @@ Live: <https://finance.andrewoplas.com> · Synthetic demo (no login): `/demo`
 ## Ways in
 
 - **App** at `/dashboard`.
-- **ChatGPT expense logging** through a private GPT with two Actions:
-  [docs/CHATGPT.md](docs/CHATGPT.md).
+- **API keys** (Settings → Connections → API keys, read or write scope) for
+  assistants and scripts: [docs/API.md](docs/API.md). One key works for
+  - **remote MCP** (Grok) at `/api/mcp/remote` ([docs/MCP.md](docs/MCP.md)),
+  - the **REST API** at `/api/v1/app` (OpenAPI: `/finance-api.json`),
+  - **ChatGPT/Dot expense logging** at `/api/v1/chatgpt`
+    ([docs/CHATGPT.md](docs/CHATGPT.md), [docs/DOT-ENDPOINT-SPEC.md](docs/DOT-ENDPOINT-SPEC.md)).
 - **Quick entry** in the app's "+" sheet uses the same SQL shorthand parser
   (needs migration `20261206000000_session_quick_log_preview.sql`).
-- **Local agent skill** `finance-quick-log` (`.agents/skills/finance-quick-log/`).
+- **Local agent skill** `finance-quick-log` (`.agents/skills/finance-quick-log/`),
+  using `FINANCE_API_KEY` or `~/.config/finance-tracker/api-key`.
 - **Card SMS ingestion**: [docs/INGESTION.md](docs/INGESTION.md) and
   [docs/AI-SMS-ENDPOINT.md](docs/AI-SMS-ENDPOINT.md).
 - **Monthly reflections** endpoint: [docs/REFLECTION-ENDPOINT-SPEC.md](docs/REFLECTION-ENDPOINT-SPEC.md).

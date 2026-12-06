@@ -7,6 +7,8 @@ export async function updateSession(request: NextRequest) {
     request,
   })
 
+  if (request.nextUrl.pathname === '/docs') return supabaseResponse
+
   // The public Actions/API contracts contain no user data and must be importable
   // without a browser session. The expense endpoints still verify their key.
   if (request.nextUrl.pathname === '/chatgpt-actions.json' || request.nextUrl.pathname === '/finance-api.json' || request.nextUrl.pathname === '/demo' || request.nextUrl.pathname.startsWith('/demo/') || request.nextUrl.pathname.startsWith('/api/')) return supabaseResponse

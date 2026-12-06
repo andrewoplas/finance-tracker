@@ -107,6 +107,7 @@ export default function LoginPage() {
                 Sign up
               </Link>
             </p>
+            <Link href="/docs" className="text-sm text-muted-foreground underline underline-offset-4">Finance documentation</Link>
           </CardFooter>
         </form>
       </Card>

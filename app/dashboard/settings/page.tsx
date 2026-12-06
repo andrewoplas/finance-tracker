@@ -35,7 +35,7 @@ export default async function SettingsPage() {
 
   return (
     <div className="brand-page settings-page">
-      <PageHeading title="Settings" description="Make Finance work for you. Manage your profile, preferences, and connections." />
+      <PageHeading title="Settings" action={<Link href="/docs" className="text-button">Documentation <ArrowUpRight size={16} aria-hidden="true" /></Link>} description="Make Finance work for you. Manage your profile, preferences, and connections." />
 
       <nav className="settings-nav" aria-label="Settings sections">
         <a href="#preferences">Personal</a><a href="#organization">Organization</a><a href="#connections">Connections</a><a href="#data">Data & export</a>

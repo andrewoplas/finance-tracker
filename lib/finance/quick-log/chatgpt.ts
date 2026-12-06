@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { quickTime } from './http';
 import { dateOnly } from '../core';
 import { InputError, json, readJson } from '../sms/http';
-import { logConfigError, logServerError } from '@/lib/server/log-error';
+import { logServerError } from '@/lib/server/log-error';
+import { API_KEY_BEARER } from '@/lib/api/expense';
 
 const text = z.string().trim().min(1).max(1000);
 const previewInput = z.object({ text, time: quickTime.optional() }).strict();
@@ -15,23 +16,28 @@ const commitInput = z.object({
   digest: z.string().regex(/^[a-f0-9]{64}$/),
 }).strict();
 
-/** Public Dot expense calls use a fixed server credential. Caller credentials
- * never select the owner; the existing scoped RPC still validates each save.
+/** Expense shorthand for HTTP-action assistants (ChatGPT, Dot). The caller must
+ * send `Authorization: Bearer ft_key_…`; that API key alone selects the owner.
+ * Preview works with a read or write key, commit needs write. `forward` runs
+ * handleQuickLog against public.api_request.
  */
 export async function handleChatGptQuickLog(
   request: Request,
   action: 'preview' | 'commit',
   forward: (request: Request) => Promise<Response>,
-  serverToken?: string,
 ) {
   try {
+    const key = request.headers.get('authorization')?.match(API_KEY_BEARER)?.[1];
+    if (!key) {
+      const response = json({ error: 'unauthorized' }, 401);
+      response.headers.set('WWW-Authenticate', 'Bearer');
+      return response;
+    }
     const input = (action === 'preview' ? previewInput : commitInput).safeParse(await readJson(request));
     if (!input.success) return json({ error: action === 'preview' ? 'Provide expense text and an optional Manila time (HH:mm or HH:mm:ss)' : 'Use the unchanged preview retry object' }, 400);
     const value: z.infer<typeof previewInput> & Partial<z.infer<typeof commitInput>> = input.data;
     const requestId = value.request_id ?? randomUUID();
-    const headers = new Headers({ 'Content-Type': 'application/json', 'Idempotency-Key': requestId });
-    if (!serverToken || !/^ft_quick_[a-f0-9]{64}$/.test(serverToken)) { logConfigError('chatgpt-quick-log'); return json({ error: 'Expense logging is not configured' }, 503); }
-    headers.set('authorization', `Bearer ${serverToken}`);
+    const headers = new Headers({ 'Content-Type': 'application/json', 'Idempotency-Key': requestId, authorization: `Bearer ${key}` });
     for (const name of ['origin']) {
       const header = request.headers.get(name);
       if (header !== null) headers.set(name, header);

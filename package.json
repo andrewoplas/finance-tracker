@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test": "node --import tsx --test tests/*.test.ts && python3 -B tests/quick-log-client.test.py && python3 -B tests/dot-expense-client.test.py",
     "typecheck": "next typegen && tsc --noEmit",
-    "db:types": "node --import tsx scripts/gen-db-types.ts"
+    "db:types": "node --import tsx scripts/gen-db-types.ts",
+    "api:schema": "node --import tsx scripts/gen-finance-api.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.3.1",

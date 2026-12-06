@@ -17,11 +17,14 @@ const receipt = z.object({id:z.uuid(),status:z.enum(['recorded','needs_review'])
 const errors = ['unauthorized','invalid_input','idempotency_conflict','rate_limited','preview_required','inbox_full',
  'use_exp_description_amount_account','unsupported_event','account_required','account_ambiguous','amount_ambiguous','invalid_amount',
  'date_ambiguous','invalid_date','use_exact_amount_and_full_date','tag_ambiguous','tag_unavailable_or_ambiguous','category_ambiguous',
- 'category_required','invalid_time','time_ambiguous','category_unavailable_or_ambiguous','amount_required','description_required','currency_not_supported'];
-export async function handleQuickLog(request:Request,submit:QuickRpc) {
+ 'category_required','invalid_time','time_ambiguous','category_unavailable_or_ambiguous','amount_required','description_required','currency_not_supported',
+ 'write_scope_required','save_failed'];
+const QUICK_BEARER=/^Bearer (ft_quick_[a-f0-9]{64})$/;
+/** `bearer` selects the accepted key format: ft_quick_ (default) or the app API key. */
+export async function handleQuickLog(request:Request,submit:QuickRpc,bearer:RegExp=QUICK_BEARER) {
  const origin=request.headers.get('origin');
  if(origin && origin!==new URL(request.url).origin)return json({error:'origin_rejected'},403);
- const token=request.headers.get('authorization')?.match(/^Bearer (ft_quick_[a-f0-9]{64})$/)?.[1];
+ const token=request.headers.get('authorization')?.match(bearer)?.[1];
  if(!token)return json({error:'unauthorized'},401);
  const id=z.uuid().safeParse(request.headers.get('idempotency-key'));
  if(!id.success)return json({error:'Idempotency-Key must be a UUID'},400);
@@ -33,7 +36,7 @@ export async function handleQuickLog(request:Request,submit:QuickRpc) {
   if(result.error){logServerError('quick-log.rpc',result.error);return json({error:'Quick log unavailable'},503);}
   if(result.data && typeof result.data==='object' && 'error' in result.data){
    const code=String(result.data.error);if(!errors.includes(code)){logServerError('quick-log.unknown-code',{code:code.slice(0,40)});return json({error:'Quick log unavailable'},503);}
-   const status=code==='unauthorized'?401:code==='rate_limited'?429:['idempotency_conflict','preview_required','inbox_full'].includes(code)?409:422;
+   const status=code==='unauthorized'?401:code==='write_scope_required'?403:code==='save_failed'?503:code==='rate_limited'?429:['idempotency_conflict','preview_required','inbox_full'].includes(code)?409:422;
    const response=json({error:code},status);if(status===429)response.headers.set('Retry-After','60');return response;
   }
   const parsed=(v.action==='preview'?preview:receipt).safeParse(result.data);

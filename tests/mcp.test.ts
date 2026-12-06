@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
-import { readdir, readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { financeMcp } from '../lib/mcp/finance-server';
 import { financialOperation } from '../lib/finance/operation-service';
-import { remoteFinanceMcp, type McpKeyRpc } from '../lib/mcp/remote-finance';
+import { remoteFinanceMcp } from '../lib/mcp/remote-finance';
 const origin = 'http://127.0.0.1:4317';
 const owner = '10000000-0000-4000-8000-000000000001';
 const other = '10000000-0000-4000-8000-000000000002';
@@ -76,62 +76,8 @@ test('MCP fails closed for disabled, missing/revoked/unavailable auth and hostil
  ] as const){let called=false;const server=financeMcp({enabled,origin,authenticate,dispatch:async()=>{called=true;return Response.json({});}});assert.equal((await server.fetch(req(headers))).status,status);assert.equal(called,false);await server.close();}
 });
 
-// Remote bearer mode: real migrations, anon role with PostgREST-like claims, official client.
-const remote = 'https://finance.example';
-const keyFor = (c: string) => `ft_mcp_${c.repeat(64)}`;
-const readKey = keyFor('a'), writeKey = keyFor('b'), otherKey = keyFor('c'), revokedKey = keyFor('d');
-const supabaseUid = `create function auth.uid() returns uuid language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),(nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub'))::uuid$$;`;
-async function remoteFixture() {
-  const db = new PGlite();
-  await db.exec(`create schema auth;create table auth.users(id uuid primary key,raw_user_meta_data jsonb);create role authenticated;create role anon;create role service_role;${supabaseUid}`);
-  for (const file of (await readdir('supabase/migrations')).filter(f => f.endsWith('.sql') && f !== '20261012020000_recurring_cron.sql').sort())
-    await db.exec(await readFile(`supabase/migrations/${file}`, 'utf8'));
-  await db.exec(`grant usage on schema public to anon,authenticated;insert into auth.users values('${owner}','{}'),('${other}','{}');
-    insert into accounts(id,user_id,name,type,balance) values('${bank}','${owner}','Synthetic bank','bank',1000),('${foreign}','${other}','Other','bank',1000);`);
-  const category = randomUUID();
-  await db.query("insert into categories(id,user_id,name,type) values($1,$2,'Food','expense')", [category, owner]);
-  const mint = async (user: string, key: string, scope: 'read' | 'write') => {
-    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [user]);
-    const r = await db.query<{ r: { id: string } }>('select manage_mcp_key($1,$2::jsonb) r', ['create', JSON.stringify({ label: `Synthetic ${scope}`, scope, key_hash: createHash('sha256').update(key).digest('hex') })]);
-    await db.exec("select set_config('request.jwt.claim.sub','',false)");
-    return r.rows[0].r.id;
-  };
-  const ids = { read: await mint(owner, readKey, 'read'), write: await mint(owner, writeKey, 'write'), other: await mint(other, otherKey, 'write'), revoked: await mint(owner, revokedKey, 'write') };
-  await db.query("select set_config('request.jwt.claim.sub',$1,false)", [owner]);
-  await db.query('select manage_mcp_key($1,$2::jsonb)', ['revoke', JSON.stringify({ id: ids.revoked })]);
-  await db.exec("select set_config('request.jwt.claim.sub','',false)");
-  const anonClaims = '{"role":"anon"}';
-  let calls = 0;
-  // One PostgREST-style transaction per RPC, as the anon role with anon claims.
-  const rpc: McpKeyRpc = async ({ p_key, p_action, p_args }) => {
-    calls++;
-    await db.exec(`begin;set local role anon;select set_config('request.jwt.claims','${anonClaims}',true);`);
-    try {
-      const r = await db.query<{ r: unknown }>('select mcp_request($1,$2,$3::jsonb) r', [p_key, p_action, JSON.stringify(p_args)]);
-      const after = await db.query<{ sub: string | null; claims: string | null }>("select current_setting('request.jwt.claim.sub',true) sub,current_setting('request.jwt.claims',true) claims");
-      assert.equal(after.rows[0].claims, anonClaims, 'claims restored after the call');
-      assert.ok(!after.rows[0].sub, 'sub claim restored after the call');
-      await db.exec('commit');
-      return { data: r.rows[0].r, error: null };
-    } catch (error) {
-      await db.exec('rollback');
-      const e = error as { code?: string; message?: string };
-      return { data: null, error: { code: e.code, message: e.message } };
-    }
-  };
-  const endpoint = remoteFinanceMcp({ enabled: true, rpc });
-  const connect = async (key: string | null, mode: 'auto' | 'legacy' = 'auto') => {
-    const client = new Client({ name: 'synthetic-grok', version: '1' }, { versionNegotiation: { mode } });
-    await client.connect(new StreamableHTTPClientTransport(new URL(`${remote}/api/mcp/remote`), {
-      requestInit: { headers: key ? { authorization: `Bearer ${key}` } : {} },
-      fetch: async (input, init) => endpoint.fetch(new Request(input, init)),
-    }));
-    return client;
-  };
-  const balance = async (id: string) => Number((await db.query<{ balance: string }>('select balance from accounts where id=$1', [id])).rows[0].balance);
-  const count = async (table: string) => (await db.query<{ n: number }>(`select count(*)::int n from ${table}`)).rows[0].n;
-  return { db, category, ids, rpc, endpoint, connect, balance, count, calls: () => calls };
-}
+import { apiFixture as remoteFixture, remote, keyFor, readKey, writeKey, otherKey, revokedKey } from './fixtures/api-db';
+
 const text = (r: unknown) => JSON.parse(((r as { content: { text: string }[] }).content)[0].text);
 
 test('remote MCP: bearer discovery, read scope, preview/commit, idempotent retry, owner isolation and undo', async () => {
@@ -200,7 +146,7 @@ test('remote MCP: bearer discovery, read scope, preview/commit, idempotent retry
     const undoPreview = text(await writer.callTool({ name: 'finance_preview', arguments: undo }));
     assert.equal(text(await writer.callTool({ name: 'finance_commit', arguments: { ...undo, digest: undoPreview.digest } })).persisted, true);
     assert.equal(await f.balance(bank), 1000);
-    assert.ok((await f.db.query<{ last_used_at: string | null }>('select last_used_at from mcp_keys where id=$1', [f.ids.write])).rows[0].last_used_at);
+    assert.ok((await f.db.query<{ last_used_at: string | null }>('select last_used_at from api_keys where id=$1', [f.ids.write])).rows[0].last_used_at);
   } finally { await reader.close(); await writer.close(); await f.endpoint.close(); await f.db.close(); }
 });
 
@@ -225,17 +171,17 @@ test('remote MCP fails closed: missing, wrong, revoked, expired and rate-limited
     await assert.rejects(() => f.connect(null));
     assert.equal((await f.endpoint.fetch(req({ ...bearer(writeKey), origin: remote }))).status, 200);
 
-    await f.db.query("update mcp_keys set expires_at=now()-interval '1 second' where id=$1", [f.ids.read]);
+    await f.db.query("update api_keys set expires_at=now()-interval '1 second' where id=$1", [f.ids.read]);
     assert.equal((await f.endpoint.fetch(req(bearer(readKey)))).status, 401);
 
-    await f.db.query("update mcp_keys set minute_start=date_trunc('minute',now()),minute_count=120 where id=$1", [f.ids.write]);
+    await f.db.query("update api_keys set minute_start=date_trunc('minute',now()),minute_count=120 where id=$1", [f.ids.write]);
     const limited = await f.endpoint.fetch(req(bearer(writeKey)));
     assert.equal(limited.status, 429); assert.equal(limited.headers.get('retry-after'), '60');
     // A key's direct RPC call is limited too, so bypassing the route gains nothing.
     assert.deepEqual((await f.rpc({ p_key: writeKey, p_action: 'context', p_args: {} })).data, { error: 'rate_limited' });
 
     // Failing commits still count: 150 rejected commits stop at the limit, then rate_limited.
-    await f.db.query("update mcp_keys set minute_count=0,day_count=0 where id=$1", [f.ids.write]);
+    await f.db.query("update api_keys set minute_count=0,day_count=0 where id=$1", [f.ids.write]);
     const failing = { request_id: '', operation: { action: 'create', entries: [{ account_id: foreign, category_id: f.category, type: 'expense', amount: '1.00', description: 'Synthetic', date: '2026-10-06', report_month: '2026-10', attribution: 'personal', personal_amount: '1.00', review_status: 'pending' }] } };
     const outcomes: Record<string, number> = {};
     for (let i = 0; i < 150; i++) {
@@ -246,11 +192,11 @@ test('remote MCP fails closed: missing, wrong, revoked, expired and rate-limited
       if (d.error === 'operation_failed') { assert.equal(d.code, 'P0001'); assert.ok(d.message); }
     }
     assert.deepEqual(outcomes, { operation_failed: 120, rate_limited: 30 });
-    const counters = (await f.db.query<{ minute_count: number; day_count: number }>('select minute_count,day_count from mcp_keys where id=$1', [f.ids.write])).rows[0];
+    const counters = (await f.db.query<{ minute_count: number; day_count: number }>('select minute_count,day_count from api_keys where id=$1', [f.ids.write])).rows[0];
     assert.deepEqual(counters, { minute_count: 120, day_count: 120 });
     assert.equal(await f.count('transactions'), 0); assert.equal(await f.count('financial_requests'), 0);
     assert.equal((await f.endpoint.fetch(req(bearer(writeKey)))).status, 429);
-    await f.db.query("update mcp_keys set minute_count=0,day_count=0 where id=$1", [f.ids.write]);
+    await f.db.query("update api_keys set minute_count=0,day_count=0 where id=$1", [f.ids.write]);
 
     // One duplicated Bearer prefix (a client prefixing a value that already has it) is accepted; more is not.
     assert.equal((await f.endpoint.fetch(req({ authorization: `Bearer Bearer ${writeKey}` }))).status, 200);
@@ -262,18 +208,18 @@ test('remote MCP fails closed: missing, wrong, revoked, expired and rate-limited
     const disabled = remoteFinanceMcp({ enabled: false, rpc: async () => { throw Error('not called'); } });
     assert.equal((await disabled.fetch(req(bearer(writeKey)))).status, 404); await disabled.close();
 
-    // Anon can reach only mcp_request: no key table, key management or direct commit.
+    // Anon can reach only api_request: no key table, key management or direct commit.
     await f.db.exec(`begin;set local role anon;select set_config('request.jwt.claims','{"role":"anon"}',true);`);
     try {
-      await assert.rejects(f.db.query('select * from mcp_keys'), /permission denied/);
+      await assert.rejects(f.db.query('select * from api_keys'), /permission denied/);
     } finally { await f.db.exec('rollback'); }
-    for (const sql of ["select manage_mcp_key('list')", "select commit_financial_operation(gen_random_uuid(),'{}'::jsonb)"]) {
+    for (const sql of ["select manage_api_key('list')", "select commit_financial_operation(gen_random_uuid(),'{}'::jsonb)"]) {
       await f.db.exec('begin;set local role anon;');
       try { await assert.rejects(f.db.query(sql), /permission denied/); } finally { await f.db.exec('rollback'); }
     }
     // A wrong key never reaches the counters of a real key; the owner is never taken from arguments.
     assert.deepEqual((await f.rpc({ p_key: keyFor('f'), p_action: 'context', p_args: {} })).data, { error: 'unauthorized' });
-    await f.db.query("update mcp_keys set minute_count=0 where id=$1", [f.ids.write]);
+    await f.db.query("update api_keys set minute_count=0 where id=$1", [f.ids.write]);
     assert.deepEqual((await f.rpc({ p_key: writeKey, p_action: 'context', p_args: { user_id: other } })).data, { error: 'invalid_input' });
   } finally { await f.endpoint.close(); await f.db.close(); }
 });

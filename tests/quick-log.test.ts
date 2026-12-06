@@ -5,10 +5,11 @@ import {readFile} from 'node:fs/promises';
 import {createHash,randomUUID} from 'node:crypto';
 import {handleQuickLog} from '../lib/finance/quick-log/http';
 import {handleChatGptQuickLog} from '../lib/finance/quick-log/chatgpt';
+import {API_KEY_BEARER,apiExpenseRpc} from '../lib/api/expense';
 const owner='10000000-0000-4000-8000-000000000001',other='10000000-0000-4000-8000-000000000002';
 const cash='20000000-0000-4000-8000-000000000001',card='20000000-0000-4000-8000-000000000002',foreign='20000000-0000-4000-8000-000000000003';
-const food='30000000-0000-4000-8000-000000000001',token='ft_quick_'+'a'.repeat(64);
-const migrations=['001_initial_schema','002_add_wallets','003_ledger_integrity','004_financial_operations','005_rebuildable_balances','006_financial_workflows','007_history_only_import','20261007035014_tags_and_planned_items','20261007070000_card_sms_inbox','20261007190256_quick_log','20261010000000_conversational_quick_log','20261011000000_expense_time_category','20261011010000_quick_log_time_category','20261012000000_quick_log_quoted_description','20261206000000_session_quick_log_preview'];
+const food='30000000-0000-4000-8000-000000000001',token='ft_quick_'+'a'.repeat(64),apiKey='ft_key_'+'e'.repeat(64);
+const migrations=['001_initial_schema','002_add_wallets','003_ledger_integrity','004_financial_operations','005_rebuildable_balances','006_financial_workflows','007_history_only_import','20261007035014_tags_and_planned_items','20261007070000_card_sms_inbox','20261007190256_quick_log','20261010000000_conversational_quick_log','20261011000000_expense_time_category','20261011010000_quick_log_time_category','20261012000000_quick_log_quoted_description','20261206000000_session_quick_log_preview','20261206020000_api_keys'];
 async function fixture(){
  const db=new PGlite();await db.exec(`create schema auth;create table auth.users(id uuid primary key,raw_user_meta_data jsonb);create role authenticated;create role anon;create role service_role;create function auth.uid() returns uuid language sql as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;`);
  for(const name of migrations)await db.exec(await readFile(`supabase/migrations/${name}.sql`,'utf8'));
@@ -19,6 +20,14 @@ async function fixture(){
  const count=async(table:string)=>Number((await db.query<{n:string}>(`select count(*)::text n from ${table}`)).rows[0].n);
  return {db,key,parse,invoke,count};
 }
+/** Mint an app API key for `user` (signed-in session), then drop back to no session. */
+async function mintApiKey(db:PGlite,scope:'read'|'write'='write',value=apiKey,user=owner){
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user]);
+ await db.query('select manage_api_key($1,$2::jsonb)',['create',JSON.stringify({label:`Synthetic ${scope}`,scope,key_hash:createHash('sha256').update(value).digest('hex')})]);
+ await db.exec("select set_config('request.jwt.claim.sub','',false)");
+}
+/** The production chatgpt route wiring: handleQuickLog over api_request with API keys. */
+const apiForward=(db:PGlite)=>(request:Request)=>handleQuickLog(request,apiExpenseRpc(async({p_key,p_action,p_args})=>({data:(await db.query<{r:unknown}>('select api_request($1,$2,$3::jsonb) r',[p_key,p_action,JSON.stringify(p_args)])).rows[0].r,error:null})),API_KEY_BEARER);
 test('separate shorthand parser requires owned explicit account, exact amounts and safe explicit tags',async()=>{
  const {db,parse}=await fixture();try{
   await categories(db);
@@ -64,6 +73,8 @@ test('new migrations are repeatable and public roles cannot reach private save o
   assert.equal(await count('transactions'),0);
   const result=await db.query<{enabled:boolean;rls:boolean}>(`select has_function_privilege('anon','finance_private.save_expense(uuid,uuid,jsonb)','execute') enabled,relrowsecurity rls from pg_class where oid='quick_log_inbox'::regclass`);
   assert.equal(result.rows[0].enabled,false);assert.equal(result.rows[0].rls,true);
+  const body=await db.query<{enabled:boolean}>(`select has_function_privilege('anon','finance_private.quick_log_body(uuid,uuid,text,text,date,text)','execute') enabled`);
+  assert.equal(body.rows[0].enabled,false);
  }finally{await db.close();}
 });
 test('quick-log HTTP rejects wrong scope, unknown fields, size and invalid receipts; redacts errors',async()=>{
@@ -155,58 +166,68 @@ test('successful saves teach future shorthand, previews do not teach, and change
 });
 
 test('ChatGPT Actions carry a server-issued retry object through the authenticated audited save and duplicate review',async()=>{
- const {db,key,count}=await fixture();try{
-  await categories(db);await key();await db.exec(`update accounts set is_archived=true where id='${card}';set role anon;select set_config('request.jwt.claim.sub','',false)`);
-  const forward=(request:Request)=>handleQuickLog(request,async args=>({data:(await db.query<{r:unknown}>('select submit_quick_log($1,$2::uuid,$3,$4,$5::date,$6) r',[args.p_token,args.p_request_id,args.p_text,args.p_action,args.p_date,args.p_digest])).rows[0].r,error:null}));
-  const request=(action:'preview'|'commit',body:unknown,key=token)=>new Request(`https://tracker.example/api/v1/chatgpt/${action}`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${key}`},body:JSON.stringify(body)});
+ const {db,count}=await fixture();try{
+  await categories(db);await mintApiKey(db);await db.exec(`update accounts set is_archived=true where id='${card}';set role anon;select set_config('request.jwt.claim.sub','',false)`);
+  const forward=apiForward(db);
+  const request=(action:'preview'|'commit',body:unknown,key=apiKey)=>new Request(`https://tracker.example/api/v1/chatgpt/${action}`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${key}`},body:JSON.stringify(body)});
   const text='Badminton queue 250pesos';
-  const response=await handleChatGptQuickLog(request('preview',{text}),'preview',forward,token);assert.equal(response.status,200);assert.equal(response.headers.get('Cache-Control'),'no-store');
+  const response=await handleChatGptQuickLog(request('preview',{text}),'preview',forward);assert.equal(response.status,200);assert.equal(response.headers.get('Cache-Control'),'no-store');
   const preview=await response.json();assert.equal(preview.persisted,false);assert.equal(preview.entry.amount,'250.00');assert.equal(preview.entry.date,(await db.query<{today:string}>("select ((now() at time zone 'Asia/Manila')::date)::text today")).rows[0].today);
   assert.deepEqual(preview.retry,{request_id:preview.request_id,text,date:preview.date,digest:preview.digest});
-  const send=()=>handleChatGptQuickLog(request('commit',preview.retry),'commit',forward,token);
+  const send=()=>handleChatGptQuickLog(request('commit',preview.retry),'commit',forward);
   const saved=await send();assert.equal(saved.status,201);const receipt=await saved.json();assert.equal(receipt.status,'recorded');assert.equal(receipt.persisted,true);assert.ok(receipt.transaction_id);
-  const retried=await send();assert.equal(retried.status,200);assert.equal((await retried.json()).transaction_id,receipt.transaction_id);
-  assert.equal((await handleChatGptQuickLog(request('commit',{...preview.retry,text:'Different 250pesos'}),'commit',forward,token)).status,409);
-  const again=await (await handleChatGptQuickLog(request('preview',{text}),'preview',forward,token)).json();
-  const held=await (await handleChatGptQuickLog(request('commit',again.retry),'commit',forward,token)).json();assert.equal(held.status,'needs_review');assert.equal(held.persisted,false);
-  assert.equal((await handleChatGptQuickLog(request('preview',{text},'ft_sms_'+'a'.repeat(64)),'preview',forward,token)).status,200);
+  const retried=await send();assert.equal(retried.status,200);const replay=await retried.json();assert.equal(replay.transaction_id,receipt.transaction_id);assert.equal(replay.id,receipt.id);assert.equal(replay.duplicate,true);
+  assert.equal((await handleChatGptQuickLog(request('commit',{...preview.retry,text:'Different 250pesos'}),'commit',forward)).status,409);
+  const again=await (await handleChatGptQuickLog(request('preview',{text}),'preview',forward)).json();
+  const held=await (await handleChatGptQuickLog(request('commit',again.retry),'commit',forward)).json();assert.equal(held.status,'needs_review');assert.equal(held.persisted,false);
+  // Other credential types never authenticate these endpoints.
+  for(const other of ['ft_sms_'+'a'.repeat(64),token])assert.equal((await handleChatGptQuickLog(request('preview',{text},other),'preview',forward)).status,401);
   await db.exec('reset role');assert.equal(await count('transactions'),1);assert.equal(await count('financial_audit'),1);assert.equal(await count('quick_log_inbox'),1);
  }finally{await db.close();}
 });
 
-test('ChatGPT boundary rejects unknown fields, missing retry data, excessive bodies and foreign origins',async()=>{
- const request=(body:unknown,origin?:string)=>new Request('https://tracker.example/api/v1/chatgpt/preview',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`,...(origin?{Origin:origin}:{})},body:JSON.stringify(body)});
- let calls=0;const forward=(req:Request)=>handleQuickLog(req,async()=>{calls++;return {data:null,error:true};});
- assert.equal((await handleChatGptQuickLog(request({text:'Badminton queue 250pesos',owner}),'preview',forward,token)).status,400);
- assert.equal((await handleChatGptQuickLog(request({text:'Badminton queue 250pesos'}),'commit',forward,token)).status,400);
- assert.equal((await handleChatGptQuickLog(request({text:'a'.repeat(5000)}),'preview',forward,token)).status,413);
- assert.equal((await handleChatGptQuickLog(request({text:'Badminton queue 250pesos'},'https://attacker.example'),'preview',forward,token)).status,403);
+test('ChatGPT boundary rejects missing keys, unknown fields, missing retry data, excessive bodies and foreign origins',async()=>{
+ const request=(body:unknown,origin?:string,key:string|null=apiKey)=>new Request('https://tracker.example/api/v1/chatgpt/preview',{method:'POST',headers:{'Content-Type':'application/json',...(key?{Authorization:`Bearer ${key}`}:{}),...(origin?{Origin:origin}:{})},body:JSON.stringify(body)});
+ let calls=0;const forward=(req:Request)=>handleQuickLog(req,async()=>{calls++;return {data:null,error:true};},API_KEY_BEARER);
+ const missing=await handleChatGptQuickLog(request({text:'Badminton queue 250pesos'},undefined,null),'preview',forward);
+ assert.equal(missing.status,401);assert.equal(missing.headers.get('www-authenticate'),'Bearer');
+ assert.equal((await handleChatGptQuickLog(request({text:'Badminton queue 250pesos'},undefined,'invalid'),'preview',forward)).status,401);
+ assert.equal((await handleChatGptQuickLog(request({text:'Badminton queue 250pesos',owner}),'preview',forward)).status,400);
+ assert.equal((await handleChatGptQuickLog(request({text:'Badminton queue 250pesos'}),'commit',forward)).status,400);
+ assert.equal((await handleChatGptQuickLog(request({text:'a'.repeat(5000)}),'preview',forward)).status,413);
+ assert.equal((await handleChatGptQuickLog(request({text:'Badminton queue 250pesos'},'https://attacker.example'),'preview',forward)).status,403);
  assert.equal(calls,0);
 });
 
-test('Public Dot ignores caller credentials and preserves fixed-owner scoped saves and retries',async()=>{
- const {db,key,count}=await fixture();try{
-  await categories(db);await key();
-  const foreignToken = 'ft_quick_' + 'b'.repeat(64);
-  await db.exec(`select set_config('request.jwt.claim.sub','${other}',false)`); await key(foreignToken);
+test('The API key owner decides the ledger; read keys preview but cannot commit',async()=>{
+ const {db,count}=await fixture();try{
+  await categories(db);
+  const readKey='ft_key_'+'f'.repeat(64),otherKey='ft_key_'+'9'.repeat(64);
+  await mintApiKey(db);await mintApiKey(db,'read',readKey);await mintApiKey(db,'write',otherKey,other);
+  await db.query("insert into categories(user_id,name,type) values($1,'Sports','expense')",[other]);
   await db.exec("set role anon;select set_config('request.jwt.claim.sub','',false)");
-  const forward=(request:Request)=>handleQuickLog(request,async args=>({data:(await db.query<{r:unknown}>('select submit_quick_log($1,$2::uuid,$3,$4,$5::date,$6) r',[args.p_token,args.p_request_id,args.p_text,args.p_action,args.p_date,args.p_digest])).rows[0].r,error:null}));
-  const request=(body:unknown,authorization?:string,origin?:string)=>new Request('https://tracker.example/api/v1/chatgpt/preview',{method:'POST',headers:{'Content-Type':'application/json',...(authorization?{Authorization:authorization}:{}),...(origin?{Origin:origin}:{})},body:JSON.stringify(body)});
+  const forward=apiForward(db);
+  const request=(action:'preview'|'commit',body:unknown,key=apiKey)=>new Request(`https://tracker.example/api/v1/chatgpt/${action}`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${key}`},body:JSON.stringify(body)});
   const body={text:'Synthetic Dot test 12.30 category:Sports Cash'};
-  assert.equal((await handleChatGptQuickLog(request(body),'preview',forward)).status,503);
-  assert.equal((await handleChatGptQuickLog(request(body),'preview',forward,'invalid')).status,503);
-  assert.equal((await handleChatGptQuickLog(request(body,'Bearer invalid'),'preview',forward,token)).status,200);
-  assert.equal((await handleChatGptQuickLog(request(body,undefined,'https://other.example'),'preview',forward,token)).status,403);
-  assert.equal((await handleChatGptQuickLog(request({...body,owner:other}),'preview',forward,token)).status,400);
-  const response=await handleChatGptQuickLog(request(body),'preview',forward,token);assert.equal(response.status,200);
-  const foreignCaller = await (await handleChatGptQuickLog(request(body,`Bearer ${foreignToken}`),'preview',forward,token)).json();
-  assert.equal(foreignCaller.entry.account_id,cash);
-  const preview=await response.json();assert.equal(preview.persisted,false);assert.equal(preview.entry.account_id,cash);
-  const send=()=>handleChatGptQuickLog(request(preview.retry),'commit',forward,token);
+  // The other owner's key resolves against the other owner's accounts only (no Cash there).
+  const theirs=await handleChatGptQuickLog(request('preview',body,otherKey),'preview',forward);
+  assert.equal(theirs.status,422);assert.deepEqual(await theirs.json(),{error:'account_required'});
+  // A read key previews for its owner but cannot commit; nothing is written.
+  const readPreview=await (await handleChatGptQuickLog(request('preview',body,readKey),'preview',forward)).json();
+  assert.equal(readPreview.entry.account_id,cash);
+  const denied=await handleChatGptQuickLog(request('commit',readPreview.retry,readKey),'commit',forward);
+  assert.equal(denied.status,403);assert.deepEqual(await denied.json(),{error:'write_scope_required'});
+  // A write key's retry object cannot be replayed under another owner's key for this owner's account.
+  const preview=await (await handleChatGptQuickLog(request('preview',body),'preview',forward)).json();
+  assert.equal((await handleChatGptQuickLog(request('commit',preview.retry,otherKey),'commit',forward)).status,422);
+  const send=()=>handleChatGptQuickLog(request('commit',preview.retry),'commit',forward);
   const saved=await send();assert.equal(saved.status,201);const receipt=await saved.json();assert.equal(receipt.persisted,true);assert.ok(receipt.transaction_id);
   const retried=await send();assert.equal(retried.status,200);assert.equal((await retried.json()).transaction_id,receipt.transaction_id);
   await db.exec('reset role');assert.equal(await count('transactions'),1);assert.equal(await count('financial_audit'),1);
   assert.equal((await db.query<{user_id:string}>('select user_id from transactions')).rows[0].user_id,owner);
+  // Revoked keys stop working.
+  await db.query("update api_keys set revoked_at=now()");
+  assert.equal((await handleChatGptQuickLog(request('preview',body),'preview',forward)).status,401);
  }finally{await db.close();}
 });
 
@@ -240,10 +261,10 @@ test('HTTP preview rejects a stale uncategorized parser result before commit',as
 });
 
 test('Dot time survives preview, commit, audit and retry; changing it invalidates the digest',async()=>{
- const {db,key,count}=await fixture();try{
-  await categories(db);await key();
-  const forward=(request:Request)=>handleQuickLog(request,async args=>({data:(await db.query<{r:unknown}>('select submit_quick_log($1,$2::uuid,$3,$4,$5::date,$6) r',[args.p_token,args.p_request_id,args.p_text,args.p_action,args.p_date,args.p_digest])).rows[0].r,error:null}));
-  const call=(action:'preview'|'commit',body:unknown)=>handleChatGptQuickLog(new Request(`https://tracker.example/api/v1/chatgpt/${action}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),action,forward,token);
+ const {db,count}=await fixture();try{
+  await categories(db);await mintApiKey(db);
+  const forward=apiForward(db);
+  const call=(action:'preview'|'commit',body:unknown)=>handleChatGptQuickLog(new Request(`https://tracker.example/api/v1/chatgpt/${action}`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${apiKey}`},body:JSON.stringify(body)}),action,forward);
   const missing=await call('preview',{text:'Unknown merchant 25 cash'});assert.equal(missing.status,422);assert.deepEqual(await missing.json(),{error:'category_required'});
   assert.equal((await call('preview',{text:'Lunch 25 cash',time:'25:00'})).status,400);
   const response=await call('preview',{text:'Lunch 25 cash',time:'14:35'});assert.equal(response.status,200);

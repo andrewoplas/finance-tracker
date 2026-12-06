@@ -62,6 +62,62 @@ export type Database = {
           },
         ]
       }
+      api_keys: {
+        Row: {
+          id: string
+          user_id: string
+          label: string
+          scope: "read" | "write"
+          key_hash: string
+          created_at: string
+          expires_at: string
+          revoked_at: string | null
+          minute_start: string
+          minute_count: number
+          day_start: string
+          day_count: number
+          last_used_at: string | null
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          label: string
+          scope: "read" | "write"
+          key_hash: string
+          created_at?: string
+          expires_at?: string
+          revoked_at?: string | null
+          minute_start?: string
+          minute_count?: number
+          day_start?: string
+          day_count?: number
+          last_used_at?: string | null
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          label?: string
+          scope?: "read" | "write"
+          key_hash?: string
+          created_at?: string
+          expires_at?: string
+          revoked_at?: string | null
+          minute_start?: string
+          minute_count?: number
+          day_start?: string
+          day_count?: number
+          last_used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_keys_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       balance_reconciliations: {
         Row: {
           id: string
@@ -624,62 +680,6 @@ export type Database = {
           },
           {
             foreignKeyName: "installment_plans_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      mcp_keys: {
-        Row: {
-          id: string
-          user_id: string
-          label: string
-          scope: "read" | "write"
-          key_hash: string
-          created_at: string
-          expires_at: string
-          revoked_at: string | null
-          minute_start: string
-          minute_count: number
-          day_start: string
-          day_count: number
-          last_used_at: string | null
-        }
-        Insert: {
-          id?: string
-          user_id: string
-          label: string
-          scope: "read" | "write"
-          key_hash: string
-          created_at?: string
-          expires_at?: string
-          revoked_at?: string | null
-          minute_start?: string
-          minute_count?: number
-          day_start?: string
-          day_count?: number
-          last_used_at?: string | null
-        }
-        Update: {
-          id?: string
-          user_id?: string
-          label?: string
-          scope?: "read" | "write"
-          key_hash?: string
-          created_at?: string
-          expires_at?: string
-          revoked_at?: string | null
-          minute_start?: string
-          minute_count?: number
-          day_start?: string
-          day_count?: number
-          last_used_at?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "mcp_keys_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -1460,14 +1460,14 @@ export type Database = {
     }
     Functions: {
       advance_recurring_date: { Args: { d: string; frequency: string; anchor: number }; Returns: string }
+      api_request: { Args: { p_key: string; p_action: string; p_args?: Json }; Returns: Json }
       checkpoint_ai_sms: { Args: { p_token: string; p_request_id: string; p_hash: string; p_lease: string; p_action: string; p_state?: Json }; Returns: Json }
       commit_financial_operation: { Args: { request_id: string; operation: Json }; Returns: Json }
       finance_amount: { Args: { value: string; zero_ok?: boolean; signed_ok?: boolean }; Returns: number }
       finance_shift_date: { Args: { value: string; months: number }; Returns: string }
+      manage_api_key: { Args: { p_action: string; p_values?: Json }; Returns: Json }
       manage_card_sms_credential: { Args: { p_action: string; p_values?: Json }; Returns: Json }
-      manage_mcp_key: { Args: { p_action: string; p_values?: Json }; Returns: Json }
       manage_quick_log_credential: { Args: { p_action: string; p_values?: Json }; Returns: Json }
-      mcp_request: { Args: { p_key: string; p_action: string; p_args?: Json }; Returns: Json }
       preview_quick_log: { Args: { p_text: string; p_date?: string }; Returns: Json }
       review_card_sms: { Args: { p_id: string; p_revision: number; p_action: string; p_values?: Json }; Returns: Json }
       review_quick_log: { Args: { p_id: string; p_revision: number; p_action: string; p_confirm_distinct?: boolean }; Returns: Json }

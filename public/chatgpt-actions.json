@@ -2,15 +2,19 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Finance Tracker expense logging",
-    "version": "1.2.0",
-    "description": "Preview and record personal PHP expenses. Learns consistent account/category/tag choices from owned reviewed matching expenses. Dates default to today in Asia/Manila. Only claim saved after a recorded receipt with persisted=true and a transaction_id. Preserve the exact preview retry object for commit and every retry. A category is required. Explicit times use Asia/Manila; omitted times stay unknown."
+    "version": "1.3.0",
+    "description": "Preview and record personal PHP expenses. Learns consistent account/category/tag choices from owned reviewed matching expenses. Dates default to today in Asia/Manila. Only claim saved after a recorded receipt with persisted=true and a transaction_id. Preserve the exact preview retry object for commit and every retry. A category is required. Explicit times use Asia/Manila; omitted times stay unknown. Requires an app API key (Bearer ft_key_…): preview works with a read or write key, commit needs a write key; the key alone selects the ledger owner."
   },
   "servers": [
     {
       "url": "https://finance-tracker-eosin-eight.vercel.app"
     }
   ],
-  "security": [],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
   "paths": {
     "/api/v1/chatgpt/preview": {
       "post": {
@@ -50,7 +54,7 @@
             }
           },
           "401": {
-            "description": "Invalid, revoked or expired key",
+            "description": "Missing, invalid, revoked or expired API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -60,7 +64,7 @@
             }
           },
           "403": {
-            "description": "Origin rejected",
+            "description": "Read-only key used for commit, or Origin rejected",
             "content": {
               "application/json": {
                 "schema": {
@@ -170,7 +174,7 @@
             }
           },
           "401": {
-            "description": "Invalid, revoked or expired key",
+            "description": "Missing, invalid, revoked or expired API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -180,7 +184,7 @@
             }
           },
           "403": {
-            "description": "Origin rejected",
+            "description": "Read-only key used for commit, or Origin rejected",
             "content": {
               "application/json": {
                 "schema": {
@@ -244,6 +248,13 @@
     }
   },
   "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "App API key from Settings → Connections → API keys: ft_key_ followed by 64 hex characters"
+      }
+    },
     "schemas": {
       "PreviewInput": {
         "type": "object",
@@ -256,7 +267,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 1000,
-            "description": "Expense description and exact positive PHP amount, optionally a full YYYY-MM-DD date and explicit account name at the end. Optional exp prefix; pesos, PHP and \u20b1 accepted. Never guess the amount. Use category:Spending or category:\"Food & Dining\" to resolve a missing category. A text time such as 14:35 or time:14:35 is also accepted.",
+            "description": "Expense description and exact positive PHP amount, optionally a full YYYY-MM-DD date and explicit account name at the end. Optional exp prefix; pesos, PHP and ₱ accepted. Never guess the amount. Use category:Spending or category:\"Food & Dining\" to resolve a missing category. A text time such as 14:35 or time:14:35 is also accepted.",
             "example": "Badminton queue 250pesos"
           },
           "time": {

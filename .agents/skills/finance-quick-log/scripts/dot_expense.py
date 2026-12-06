@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Expense preview/commit with the shared caller key. Financial intent is interpreted by the skill."""
+"""Expense preview/commit with an app API key (ft_key_). Financial intent is interpreted by the skill."""
 import datetime as dt
 from decimal import Decimal
 import json
@@ -16,12 +16,12 @@ import urllib.error
 import urllib.request
 
 ORIGIN = 'https://finance.andrewoplas.com'
-KEY_FILE = Path.home() / '.config' / 'finance-tracker' / 'dot-caller-key'
+KEY_FILE = Path.home() / '.config' / 'finance-tracker' / 'api-key'
 
 
 def caller_key():
-    """Shared caller key: FINANCE_DOT_CALLER_KEY, else the private key file."""
-    key = os.environ.get('FINANCE_DOT_CALLER_KEY', '').strip()
+    """App API key: FINANCE_API_KEY, else the private key file. Empty when neither is set."""
+    key = os.environ.get('FINANCE_API_KEY', '').strip()
     if not key and KEY_FILE.is_file():
         key = KEY_FILE.read_text().strip()
     return key
@@ -99,7 +99,7 @@ def call(mode, payload, opener=None, key=None):
                 code = ': ' + candidate
         except (ValueError, AttributeError):
             pass
-        hint = f'. Set FINANCE_DOT_CALLER_KEY or {KEY_FILE}' if error.code == 401 else ''
+        hint = f'. Set FINANCE_API_KEY or {KEY_FILE} to a write API key from Settings' if error.code == 401 else ''
         raise ValueError(f'HTTP {error.code}{code}; no confirmed save. Preserve the commit retry object{hint}') from None
     except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
         raise ValueError('Connection/response failed; outcome unconfirmed. Retry the identical commit object once') from None
@@ -144,7 +144,7 @@ def main():
     mode = sys.argv[1] if len(sys.argv) == 2 else ''
     try:
         if mode == 'status':
-            print(json.dumps({'origin': ORIGIN, 'bearer_required': True, 'caller_key_configured': bool(caller_key()), 'live_verified': False}))
+            print(json.dumps({'origin': ORIGIN, 'bearer_required': True, 'api_key_configured': bool(caller_key()), 'live_verified': False}))
             return 0
         raw = sys.stdin.buffer.read(4097)
         if len(raw) > 4096:

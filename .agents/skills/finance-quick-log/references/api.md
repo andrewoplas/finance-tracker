@@ -1,6 +1,6 @@
 # Dot expense HTTP contract
 
-Origin: `https://finance.andrewoplas.com`. Expense requests send `Content-Type: application/json` and `Authorization: Bearer <caller key>`. The helper reads the key from `FINANCE_DOT_CALLER_KEY` or `~/.config/finance-tracker/dot-caller-key`; never print it or ask the user to paste it into chat. No Origin, Idempotency-Key or cookies. The server owns its internal ledger credential. 401 means the caller key is missing or wrong; 503 needs backend maintenance.
+Origin: `https://finance.andrewoplas.com`. Expense requests send `Content-Type: application/json` and `Authorization: Bearer <ft_key_ API key>`. The key is an app API key from Settings → Connections → API keys; it alone selects the ledger owner. Preview accepts a read or write key; commit needs a write key (403 `write_scope_required` otherwise). The helper reads the key from `FINANCE_API_KEY` or `~/.config/finance-tracker/api-key`; never print it or ask the user to paste it into chat. No Origin, Idempotency-Key or cookies. 401 means the key is missing, wrong, revoked or expired; 503 needs backend maintenance.
 
 `POST /api/v1/chatgpt/preview`: exactly `{"text":"chosun 1100 YYYY-MM-DD Cash"}` (replace the placeholder with a resolved date). Text <=1,000 UTF-8 bytes; JSON <=4,096 bytes. The bundled helper supplies the full Manila date, PHP decimal and account suffix. A preview writes no expense and returns `entry`, `summary`, `persisted:false`, `date`, `digest`, `request_id`, and `retry`.
 

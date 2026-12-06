@@ -16,7 +16,7 @@ NOW = dt.datetime(2026, 10, 10, 16, 30, tzinfo=dt.timezone.utc)
 INPUT = {'description': 'chosun', 'amount': '1100', 'date': 'today'}
 ID = '10000000-0000-4000-8000-000000000001'
 TX = '10000000-0000-4000-8000-000000000002'
-KEY = 'k' * 64
+KEY = 'ft_key_' + 'a' * 64
 
 
 class Opener:
@@ -74,6 +74,23 @@ class Tests(unittest.TestCase):
         for request in opener.requests:
             self.assertEqual(dict(request.header_items()), {'Content-type': 'application/json', 'Authorization': 'Bearer ' + KEY})
             self.assertTrue(request.full_url.startswith(client.ORIGIN + '/api/v1/chatgpt/'))
+
+    def test_key_comes_from_finance_api_key_then_file(self):
+        import os, tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as folder:
+            path = client.Path(folder) / 'api-key'
+            with mock.patch.object(client, 'KEY_FILE', path), mock.patch.dict(os.environ, {'FINANCE_API_KEY': ' ' + KEY + '\n'}):
+                self.assertEqual(client.caller_key(), KEY)
+            path.write_text(KEY + '\n')
+            env = {k: v for k, v in os.environ.items() if k != 'FINANCE_API_KEY'}
+            with mock.patch.object(client, 'KEY_FILE', path), mock.patch.dict(os.environ, env, clear=True):
+                self.assertEqual(client.caller_key(), KEY)
+            path.unlink()
+            with mock.patch.object(client, 'KEY_FILE', path), mock.patch.dict(os.environ, env, clear=True):
+                self.assertEqual(client.caller_key(), '')
+        self.assertEqual(client.KEY_FILE.name, 'api-key')
+        self.assertNotIn('FINANCE_DOT_' + 'CALLER', open(client.__file__).read())
 
     def test_missing_key_sends_no_authorization(self):
         opener = Opener()

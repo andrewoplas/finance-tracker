@@ -146,3 +146,13 @@ export function cardKeyAllowed({ key, repeat, keyUpSinceShown, msSinceShown }: {
   if (key === "s" || key === "S") return true;
   return keyUpSinceShown && msSinceShown >= CARD_ARM_MS;
 }
+
+/**
+ * Quick look only asks about entries dated from the first day of the previous month
+ * (Manila date `today`, YYYY-MM-DD), so this month and last month. Older entries still
+ * marked pending (e.g. imported history) already count in totals and aren't queued.
+ */
+export function quickLookSince(today: string) {
+  const year = Number(today.slice(0, 4)), month = Number(today.slice(5, 7));
+  return month === 1 ? `${year - 1}-12-01` : `${year}-${String(month - 1).padStart(2, "0")}-01`;
+}

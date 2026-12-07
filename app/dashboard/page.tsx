@@ -18,6 +18,7 @@ import { netWorth } from "@/lib/finance/net-worth";
 import { withVerifiedBalance } from "@/lib/finance/balances";
 import { shiftMonth } from "@/lib/finance/monthly-navigation";
 import { totalCentavos } from "@/lib/finance/today";
+import { quickLookSince } from "@/lib/finance/quick-look";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 /** Rows per month above which the pace is skipped rather than shown from a partial total. */
@@ -156,7 +157,7 @@ export default async function DashboardPage({
       // Head-only counts for Quick look (same sources as its queue); either inbox may not be activated.
       db.from("quick_log_inbox").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("state", "needs_review"),
       db.from("card_sms_inbox").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("state", "needs_review"),
-      db.from("transactions").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("review_status", "pending"),
+      db.from("transactions").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("review_status", "pending").gte("date", quickLookSince(data.today!)),
       // Today: greeting name and the "usual pace" comparison. Both are optional.
       todayView ? db.from("profiles").select("display_name").eq("id", user.id).maybeSingle() : null,
       todayView && month <= data.today!.slice(0, 7) ? spendingHistory(db, user.id, month, data.today!.slice(0, 7)) : null,

@@ -10,7 +10,7 @@ export default async function DemoQuickLook() {
   await connection();
   const today = manilaToday();
   const items = demoQuickLookItems(today);
-  return <QuickLook demo items={items} total={items.length} today={today}
+  return <QuickLook demo items={items} total={items.length} older={0} today={today}
     accounts={demoQuickLookAccounts} tags={demoTags} tagsAvailable
     categories={demoCategories.map(({ id, name }) => ({ id, name, type: 'expense' }))} />;
 }

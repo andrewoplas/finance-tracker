@@ -1,7 +1,7 @@
 import type { createClient } from "@/lib/supabase/server";
-import { entrySchema, ledgerRow, type Entry, type LedgerEntry } from "./core";
+import { entrySchema, ledgerRow, manilaToday, type Entry, type LedgerEntry } from "./core";
 import {
-  QUICK_LOOK_CAP, categoryByAccount, entryInstant, exactIlikePatterns, findDuplicateMatch, hasSameDescriptionTag, mergeQueue, tagSuggestions,
+  QUICK_LOOK_CAP, categoryByAccount, quickLookSince, entryInstant, exactIlikePatterns, findDuplicateMatch, hasSameDescriptionTag, mergeQueue, tagSuggestions,
   type QuickLookDuplicate, type QuickLookItem, type QuickLookSms, type QuickLookTransaction,
 } from "./quick-look";
 import { logServerError } from "@/lib/server/log-error";
@@ -12,6 +12,8 @@ export type QuickLookData = {
   items: QuickLookItem[];
   /** Everything waiting, including what's past the cap (same count as Today's card). */
   total: number;
+  /** Older entries still marked pending (e.g. imported history); counted, never queued. */
+  older: number;
   accounts: Named[];
   tags: Named[];
   tagsAvailable: boolean;
@@ -29,8 +31,9 @@ const SAME_NAME_ROWS = 1000, RECENT_TAG_ROWS = 500, ACCOUNT_CATEGORY_ROWS = 1000
  * for the whole queue, never one per card.
  */
 export async function loadQuickLook(db: Db, userId: string): Promise<QuickLookData> {
-  const [pending, sms, quick, accounts, tags, categories] = await Promise.all([
-    db.from("transactions").select(LEDGER_COLUMNS, { count: "exact" }).eq("user_id", userId).eq("review_status", "pending")
+  const since = quickLookSince(manilaToday());
+  const [pending, sms, quick, accounts, tags, categories, older] = await Promise.all([
+    db.from("transactions").select(LEDGER_COLUMNS, { count: "exact" }).eq("user_id", userId).eq("review_status", "pending").gte("date", since)
       .order("date").order("time", { nullsFirst: true }).order("id").limit(QUICK_LOOK_CAP),
     db.from("card_sms_inbox").select("id,account_id,last4,merchant,amount,received_at,transaction_date,possible_duplicate,revision", { count: "exact" })
       .eq("user_id", userId).eq("state", "needs_review").order("created_at").limit(QUICK_LOOK_CAP),
@@ -39,6 +42,7 @@ export async function loadQuickLook(db: Db, userId: string): Promise<QuickLookDa
     db.from("accounts").select("id,name").eq("user_id", userId).limit(1001),
     db.from("tags").select("id,name").eq("user_id", userId).order("name").limit(501),
     db.from("categories").select("id,name,type").eq("user_id", userId).order("name"),
+    db.from("transactions").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("review_status", "pending").lt("date", since),
   ]);
   if (pending.error || accounts.error || categories.error) throw new Error("Your entries couldn’t load. Please try again in a moment.");
   if (sms.error) logServerError("quick-look.sms", sms.error);
@@ -116,6 +120,7 @@ export async function loadQuickLook(db: Db, userId: string): Promise<QuickLookDa
   return {
     items: mergeQueue([...transactionItems, ...smsItems, ...duplicateItems]),
     total: (pending.count ?? entries.length) + (sms.error ? 0 : sms.count ?? smsRows.length) + (quick.error ? 0 : quick.count ?? quickRows.length),
+    older: older.error ? 0 : older.count ?? 0,
     accounts: (accounts.data ?? []).map(({ id, name }) => ({ id, name })),
     tags: tagList,
     tagsAvailable,

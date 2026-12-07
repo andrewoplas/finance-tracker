@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  CARD_ARM_MS, cardKeyAllowed, categoryByAccount, entryInstant, exactIlikePatterns, findDuplicateMatch, mergeQueue, tagSuggestions, timeLeftLabel,
+  CARD_ARM_MS, cardKeyAllowed, quickLookSince, categoryByAccount, entryInstant, exactIlikePatterns, findDuplicateMatch, mergeQueue, tagSuggestions, timeLeftLabel,
   type QuickLookItem,
 } from "../lib/finance/quick-look";
 import type { Entry } from "../lib/finance/core";
@@ -101,4 +101,13 @@ test("held keys never act, and a new card waits for a key release and a short pa
   assert.equal(cardKeyAllowed({ key: "3", repeat: false, ...settled }), true);
   // Skipping never writes, so a deliberate S works straight away.
   assert.equal(cardKeyAllowed({ key: "S", repeat: false, ...fresh }), true);
+});
+
+test("Quick look covers this month and last month, from the first of last month", () => {
+  assert.equal(quickLookSince("2026-12-08"), "2026-11-01");
+  assert.equal(quickLookSince("2026-12-01"), "2026-11-01");
+  assert.equal(quickLookSince("2026-03-31"), "2026-02-01");
+  assert.equal(quickLookSince("2027-01-01"), "2026-12-01");
+  assert.equal(quickLookSince("2027-01-31"), "2026-12-01");
+  assert.equal(quickLookSince("2026-10-15"), "2026-09-01");
 });

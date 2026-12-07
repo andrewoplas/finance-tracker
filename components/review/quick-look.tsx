@@ -48,9 +48,11 @@ function ownsKeys(target: EventTarget | null, key: string) {
 }
 
 /** Quick look: one thing to check at a time, oldest first. */
-export function QuickLook({ items, total, accounts, tags, tagsAvailable, categories, demo = false, today }: {
+export function QuickLook({ items, total, older, accounts, tags, tagsAvailable, categories, demo = false, today }: {
   items: QuickLookItem[];
   total: number;
+  /** Older pending entries that aren't queued (see quickLookSince). */
+  older: number;
   accounts: Named[];
   tags: Named[];
   tagsAvailable: boolean;
@@ -103,6 +105,7 @@ export function QuickLook({ items, total, accounts, tags, tagsAvailable, categor
       <p>{skipped
         ? `You skipped ${skipped} ${skipped === 1 ? "thing" : "things"}. ${skipped === 1 ? "It stays" : "They stay"} here for next time.`
         : total > items.length ? `More are waiting. Come back to check the next ${Math.min(total - items.length, 50)}.` : "Nothing else needs a look."}</p>
+      {older > 0 && <p className="ql-older">{older.toLocaleString("en-PH")} older {older === 1 ? "entry was" : "entries were"} imported without a check. They already count in your totals, so there’s nothing you need to do.</p>}
       <div className="ql-actions">
         <Link className="ql-btn ql-btn-lime" href={`${base}?view=overview`}>Back to Today</Link>
         {(skipped > 0 || total > items.length) && <button type="button" className="ql-btn" onClick={() => window.location.reload()}>Start again</button>}

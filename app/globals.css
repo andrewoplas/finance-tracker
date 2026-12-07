@@ -1469,6 +1469,7 @@ button.ql-chip:hover { box-shadow:inset 0 0 0 1px var(--app-line-strong); }
 .ql-keys { margin:16px 0 0; color:var(--app-muted); font-size:13px; }
 .ql-end h2,.ql-end h1 { margin:0; font-size:32px; font-weight:800; letter-spacing:-1px; }
 .ql-end p { margin:10px 0 0; color:var(--app-muted); }
+.ql-end .ql-older { font-size:13px; }
 @media(pointer:coarse) { .act-chip,.ql-chip { min-height:44px; } .act-search input { min-height:44px; } .app-nav-count { min-height:32px; min-width:32px; } }
 @media(max-width:1180px) { .act-search input { width:180px; } }
 @media(max-width:800px) {

@@ -1135,6 +1135,41 @@ export type Database = {
           },
         ]
       }
+      tag_budgets: {
+        Row: {
+          id: string
+          user_id: string
+          tag_id: string
+          amount: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          tag_id: string
+          amount: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          tag_id?: string
+          amount?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tag_budgets_tag_owner"
+            columns: ["user_id","tag_id"]
+            isOneToOne: true
+            referencedRelation: "tags"
+            referencedColumns: ["user_id","id"]
+          },
+        ]
+      }
       tags: {
         Row: {
           id: string

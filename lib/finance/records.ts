@@ -26,6 +26,9 @@ export const recordInput = z.discriminatedUnion('op', [
   z.object({ op: z.literal('tag.create'), name }).strict(),
   z.object({ op: z.literal('budget.create'), category_id: id, amount: amountSchema, period: z.enum(['weekly', 'monthly', 'yearly']) }).strict(),
   z.object({ op: z.literal('budget.delete'), id }).strict(),
+  // Monthly limit per tag (Budget page). One per tag: setting again changes the amount.
+  z.object({ op: z.literal('tagBudget.set'), tag_id: id, amount: amountSchema }).strict(),
+  z.object({ op: z.literal('tagBudget.remove'), tag_id: id }).strict(),
   z.object({
     op: z.literal('recurring.create'), account_id: id, category_id: id.nullable(),
     // Recurring transfers have no destination column and would fail when posted.
@@ -45,7 +48,7 @@ const ok = (rowId?: string): RecordResult => ({ status: 200, body: rowId ? { sav
 const rejected = (error: string, status = 422): RecordResult => ({ status, body: { error } });
 
 /** Confirms a referenced row belongs to the owner before linking to it. */
-async function owns(db: Db, table: 'accounts' | 'categories', rowId: string, userId: string) {
+async function owns(db: Db, table: 'accounts' | 'categories' | 'tags', rowId: string, userId: string) {
   const { count, error } = await db.from(table).select('id', { count: 'exact', head: true }).eq('id', rowId).eq('user_id', userId);
   if (error) throw error;
   return count === 1;
@@ -62,6 +65,12 @@ function written(scope: string, result: { error: { code?: string; message?: stri
   if (result.data && result.data.length === 0) return rejected('Not found', 404);
   return ok(result.data?.[0]?.id);
 }
+
+/** True when the tag_budgets table isn't there yet (its migration hasn't been applied). */
+export function isMissingTable(error: { code?: string; message?: string } | null | undefined) {
+  return !!error && (error.code === '42P01' || error.code === 'PGRST205' || (/tag_budgets/.test(error.message ?? '') && /does not exist|could not find/i.test(error.message ?? '')));
+}
+const BUDGETS_NEED_UPDATE = 'Budgets need a one-time database update before they can be saved.';
 
 export async function applyRecord(db: Db, userId: string, input: RecordInput): Promise<RecordResult> {
   switch (input.op) {
@@ -97,6 +106,19 @@ export async function applyRecord(db: Db, userId: string, input: RecordInput): P
       }).select('id'), 'Could not create the budget');
     case 'budget.delete':
       return written('budget.delete', await db.from('budgets').delete().eq('id', input.id).eq('user_id', userId).select('id'), 'Could not delete the budget');
+    case 'tagBudget.set': {
+      if (!await owns(db, 'tags', input.tag_id, userId)) return rejected('Choose one of your tags');
+      const result = await db.from('tag_budgets').upsert({
+        user_id: userId, tag_id: input.tag_id, amount: input.amount as unknown as number,
+      }, { onConflict: 'user_id,tag_id' }).select('id');
+      if (isMissingTable(result.error)) return rejected(BUDGETS_NEED_UPDATE, 503);
+      return written('tagBudget.set', result, 'Could not save the budget');
+    }
+    case 'tagBudget.remove': {
+      const result = await db.from('tag_budgets').delete().eq('tag_id', input.tag_id).eq('user_id', userId).select('id');
+      if (isMissingTable(result.error)) return rejected(BUDGETS_NEED_UPDATE, 503);
+      return written('tagBudget.remove', result, 'Could not remove the budget');
+    }
     case 'recurring.create':
       if (!await owns(db, 'accounts', input.account_id, userId)) return rejected('Choose one of your accounts');
       if (input.category_id && !await owns(db, 'categories', input.category_id, userId)) return rejected('Choose one of your categories');

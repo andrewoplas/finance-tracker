@@ -105,18 +105,32 @@ export function dailyAllowance({ planned, spent, today }: { planned: number; spe
 }
 
 export type HistoryRow = { report_month: string; tag_ids: string[] | null; amount: string };
-export type BudgetIdea = { tagId: string; name: string; suggested: number; thisMonth: number; average: number };
-export type BudgetRaise = { tagId: string; name: string; limit: number; suggested: number; average: number; overMonths: number };
+export type BudgetIdea = {
+  tagId: string; name: string; suggested: number; thisMonth: number;
+  /** Median monthly spend over the three months (months with none count as 0). */
+  typical: number;
+  /** What the suggestion is based on: a typical month, or this month so far. */
+  basis: 'typical' | 'thisMonth';
+};
+export type BudgetRaise = { tagId: string; name: string; limit: number; suggested: number; typical: number; overMonths: number };
+
+/** Median of whole centavos; with an even count, the midpoint rounded up. */
+export function median(values: number[]) {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b), mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : Math.ceil((sorted[mid - 1] + sorted[mid]) / 2);
+}
 
 /**
  * Ideas from spending. `history` holds expense rows (no collections) of the three
- * full months before `month`, listed in `historyMonths`.
- * - New budgets: up to `max` tags with spending this month or in those months and no
- *   budget. Suggested = average monthly spend over the three months rounded up to
- *   ₱100 (at least ₱100); a tag with no spending in those months is based on this
- *   month instead. Biggest first.
+ * full months before `month`, listed in `historyMonths`. A typical month is the
+ * median of those months' spending (a month with none counts as 0), so one big
+ * purchase doesn't set the budget.
+ * - New budgets: up to `max` tags with no budget and spending this month or in a
+ *   typical month. Suggested = the typical month rounded up to ₱100; when that is 0,
+ *   this month so far rounded up to ₱100 (at least ₱100). Most spent this month first.
  * - Raises: budgets that went over in at least 2 of the 3 months, suggesting the
- *   rounded-up average when it is above the current limit.
+ *   typical month rounded up to ₱100 when it is above the current limit.
  */
 export function budgetIdeas({ entries, month, history, historyMonths, budgets, tags, max = 3 }: {
   entries: TagRow[]; month: string; history: HistoryRow[]; historyMonths: string[];
@@ -137,24 +151,22 @@ export function budgetIdeas({ entries, month, history, historyMonths, budgets, t
       perMonth.set(id, byMonth);
     }
   }
-  const total = (id: string) => [...(perMonth.get(id)?.values() ?? [])].reduce((sum, value) => sum + value, 0);
-  const n = Math.max(1, historyMonths.length);
-  // Shown average to the centavo; the suggestion rounds the exact average up.
-  const average = (id: string) => Math.round(total(id) / n);
-  const suggest = (id: string) => roundUpToHundred(Math.ceil(total(id) / n));
+  const monthly = (id: string) => historyMonths.map(m => perMonth.get(id)?.get(m) ?? 0);
+  const typicalOf = (id: string) => median(monthly(id));
   const ideas: BudgetIdea[] = [...new Set([...thisMonth.keys(), ...perMonth.keys()])]
     .filter(id => names.has(id) && !limits.has(id))
     .map(id => {
-      const avg = average(id), now = thisMonth.get(id) ?? 0;
-      return { tagId: id, name: names.get(id)!, average: avg, thisMonth: now, suggested: total(id) > 0 ? suggest(id) : roundUpToHundred(now) };
+      const typical = typicalOf(id), now = thisMonth.get(id) ?? 0;
+      const basis: BudgetIdea['basis'] = typical > 0 ? 'typical' : 'thisMonth';
+      return { tagId: id, name: names.get(id)!, typical, thisMonth: now, basis, suggested: roundUpToHundred(typical > 0 ? typical : now) };
     })
-    .filter(idea => idea.average > 0 || idea.thisMonth > 0)
-    .sort((a, b) => Math.max(b.thisMonth, b.average) - Math.max(a.thisMonth, a.average) || a.name.localeCompare(b.name))
+    .filter(idea => idea.typical > 0 || idea.thisMonth > 0)
+    .sort((a, b) => b.thisMonth - a.thisMonth || b.typical - a.typical || a.name.localeCompare(b.name))
     .slice(0, max);
   const raises: BudgetRaise[] = [...limits].flatMap(([id, limit]) => {
-    const overMonths = historyMonths.filter(m => (perMonth.get(id)?.get(m) ?? 0) > limit).length;
-    const avg = average(id), suggested = suggest(id);
-    return overMonths >= 2 && suggested > limit ? [{ tagId: id, name: names.get(id)!, limit, suggested, average: avg, overMonths }] : [];
+    const overMonths = monthly(id).filter(value => value > limit).length;
+    const typical = typicalOf(id), suggested = roundUpToHundred(typical);
+    return overMonths >= 2 && suggested > limit ? [{ tagId: id, name: names.get(id)!, limit, suggested, typical, overMonths }] : [];
   }).sort((a, b) => b.overMonths - a.overMonths || a.name.localeCompare(b.name));
   return { ideas, raises };
 }

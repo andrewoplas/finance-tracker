@@ -1610,3 +1610,4 @@ button.ql-chip:hover { box-shadow:inset 0 0 0 1px var(--app-line-strong); }
  .bills-rows .bud-confirm { margin-left:0; }
  .bud .act-controls,.bills .act-controls { justify-content:space-between; }
 }
+.app-item-text .bud-reason { margin-top:1px; color:var(--app-muted); font-size:12.5px; font-style:italic; }

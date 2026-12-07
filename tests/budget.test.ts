@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { budgetIdeas, budgetState, budgetSummary, dailyAllowance, monthlyLimits, pesoInput, roundUpToHundred, spentByCategory, spentByTag } from '../lib/finance/budget';
+import { budgetIdeas, budgetState, median, budgetSummary, dailyAllowance, monthlyLimits, pesoInput, roundUpToHundred, spentByCategory, spentByTag } from '../lib/finance/budget';
 
 const food = 'food', fun = 'fun';
 const row = (over: Record<string, unknown>) => ({ type: 'expense' as const, category_id: food, amount: '100.10', report_month: '2026-12', reversed_at: null, report_kind: 'transaction' as const, ...over });
@@ -83,26 +83,50 @@ test('rounding up to ₱100 has a ₱100 floor', () => {
   assert.equal(roundUpToHundred(130001), 140000);
 });
 
-test('ideas suggest budgets from three-month averages and raises for budgets that keep going over', () => {
-  const months = ['2026-11', '2026-10', '2026-09'];
-  const h = (report_month: string, tag_ids: string[] | null, amount: string) => ({ report_month, tag_ids, amount });
-  const { ideas, raises } = budgetIdeas({
-    entries: [tagged('5000', ['gift']), tagged('10', ['food'])] as never,
-    month: '2026-12',
-    history: [
-      h('2026-11', ['ride'], '300'), h('2026-10', ['ride'], '0.01'),
-      h('2026-11', ['subs'], '1300'), h('2026-10', ['subs'], '1300'), h('2026-09', ['subs'], '1210'),
-      h('2026-11', ['food'], '9000'), h('2026-08', ['ride'], '99999'), h('2026-11', null, '50'),
-    ],
-    historyMonths: months,
-    budgets: [{ tag_id: 'food', amount: '8000' }, { tag_id: 'subs', amount: '1200' }],
-    tags,
-  });
-  // Gift: no history, so this month's ₱5,000. Transportation: (300.01)/3 = 100.0033 → ₱200.
-  assert.deepEqual(ideas.map(i => [i.name, i.suggested, i.thisMonth, i.average]), [['Gift', 500000, 500000, 0], ['Transportation', 20000, 0, 10000]]);
-  // Subscriptions over in 3 of 3 months: average ₱1,270 → raise to ₱1,300. Food over once only.
-  assert.deepEqual(raises.map(r => [r.name, r.suggested, r.average, r.overMonths]), [['Subscriptions', 130000, 127000, 3]]);
-  assert.equal(budgetIdeas({ entries: [], month: '2026-12', history: [], historyMonths: months, budgets: [], tags, max: 3 }).ideas.length, 0);
+const months = ['2026-11', '2026-10', '2026-09'];
+const h = (report_month: string, tag_ids: string[] | null, amount: string) => ({ report_month, tag_ids, amount });
+const ideasFor = (entries: unknown[], history: ReturnType<typeof h>[], budgets: { tag_id: string; amount: string }[] = []) =>
+  budgetIdeas({ entries: entries as never, month: '2026-12', history, historyMonths: months, budgets, tags });
+
+test('median ignores one big month; an even count takes the midpoint rounded up', () => {
+  assert.equal(median([0, 0, 5910000]), 0);
+  assert.equal(median([1300, 120000, 900]), 1300);
+  assert.equal(median([100, 201]), 151);
+  assert.equal(median([]), 0);
+});
+
+test('a one-off purchase does not set the budget: the typical (median) month does', () => {
+  const { ideas } = ideasFor([tagged('1090', ['ride'])], [h('2026-10', ['ride'], '59000'), h('2026-11', ['ride'], '1200'), h('2026-09', ['ride'], '1500')]);
+  assert.deepEqual(ideas.map(i => [i.name, i.suggested, i.typical, i.basis]), [['Transportation', 150000, 150000, 'typical']]);
+  // Spike in one month, nothing in the other two: median 0, so this month so far decides.
+  const spike = ideasFor([tagged('1090', ['ride'])], [h('2026-10', ['ride'], '59000')]);
+  assert.deepEqual(spike.ideas.map(i => [i.suggested, i.typical, i.basis]), [[110000, 0, 'thisMonth']]);
+});
+
+test('all-zero history falls back to this month rounded up, and nothing at all gives no idea', () => {
+  const { ideas } = ideasFor([tagged('5000', ['gift']), tagged('0.50', ['food'])], [h('2026-11', null, '50')]);
+  assert.deepEqual(ideas.map(i => [i.name, i.suggested, i.basis]), [['Gift', 500000, 'thisMonth'], ['Food', 10000, 'thisMonth']]);
+  // A single past spike with nothing this month: median 0 and nothing spent, so no idea.
+  assert.equal(ideasFor([], [h('2026-09', ['gift'], '34000')]).ideas.length, 0);
+});
+
+test('two equal months set the typical month; ideas are ordered by this month, highest first', () => {
+  const { ideas } = ideasFor([tagged('300', ['food']), tagged('900', ['gift'])], [
+    h('2026-11', ['food'], '16350'), h('2026-10', ['food'], '16350'), h('2026-09', ['food'], '40000'),
+    h('2026-11', ['ride'], '2000'), h('2026-10', ['ride'], '2000'),
+  ]);
+  assert.deepEqual(ideas.map(i => [i.name, i.thisMonth, i.suggested, i.typical]), [
+    ['Gift', 90000, 90000, 0], ['Food', 30000, 1640000, 1635000], ['Transportation', 0, 200000, 200000],
+  ]);
+});
+
+test('raises use the typical month and need at least 2 of 3 months over', () => {
+  const { raises } = ideasFor([], [
+    h('2026-11', ['subs'], '1300'), h('2026-10', ['subs'], '1250'), h('2026-09', ['subs'], '9000'), // over 3×, median 1,300
+    h('2026-11', ['food'], '9000'), h('2026-10', ['food'], '100'), // over once only
+    h('2026-11', ['ride'], '600'), h('2026-10', ['ride'], '600'), // over twice, but typical rounds to the limit
+  ], [{ tag_id: 'subs', amount: '1200' }, { tag_id: 'food', amount: '8000' }, { tag_id: 'ride', amount: '599' }]);
+  assert.deepEqual(raises.map(r => [r.name, r.suggested, r.typical, r.overMonths]), [['Subscriptions', 130000, 130000, 3], ['Transportation', 60000, 60000, 2]]);
 });
 
 test('typed amounts become exact decimal strings', () => {

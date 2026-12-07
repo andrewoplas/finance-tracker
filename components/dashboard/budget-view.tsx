@@ -17,6 +17,8 @@ import { budgetWords, peso } from "./today-view";
 export type BudgetsStatus = "ok" | "missing" | "error";
 type Named = { id: string; name: string };
 
+/** Rounded to whole pesos for "about" wording. */
+const aboutPeso = (cents: number) => peso(Math.round(cents / 100) * 100);
 const monthTitle = (month: string, today: string) => new Intl.DateTimeFormat("en-US", {
   month: "long", year: month.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric", timeZone: "UTC",
 }).format(new Date(`${month}-01T00:00:00Z`));
@@ -159,13 +161,15 @@ export function BudgetView({
           {ideas.ideas.map(idea => <li key={idea.tagId} className="app-item">
             <span className="app-em" aria-hidden="true">{tagEmoji(idea.name)}</span>
             <span className="app-item-text"><b>{idea.name} has no budget</b>
-              <small>{idea.thisMonth > 0 ? `You spent ${peso(idea.thisMonth)} on it ${isPast ? `in ${title}` : "this month"}` : `About ${peso(idea.average)} a month lately`}</small></span>
+              <small>{idea.thisMonth > 0 ? `You spent ${peso(idea.thisMonth)} on it ${isPast ? `in ${title}` : "this month"}` : `Nothing on it ${isPast ? `in ${title}` : "this month"} yet`}</small>
+              <small className="bud-reason">{idea.basis === "typical" ? `A typical month is about ${aboutPeso(idea.typical)}` : isPast ? `Based on ${title}` : "Based on this month so far"}</small></span>
             {canWrite && <button type="button" className="ql-btn bud-idea-btn" disabled={busy} onClick={() => save(idea.tagId, decimal(idea.suggested))}>Set {peso(idea.suggested)}</button>}
           </li>)}
           {ideas.raises.map(raise => <li key={raise.tagId} className="app-item">
             <span className="app-em" aria-hidden="true">{tagEmoji(raise.name)}</span>
             <span className="app-item-text"><b>{raise.name} goes over most months</b>
-              <small>Average {peso(raise.average)} across 3 months</small></span>
+              <small>Over budget in {raise.overMonths} of the last 3 months</small>
+              <small className="bud-reason">A typical month is about {aboutPeso(raise.typical)}</small></span>
             {canWrite && <button type="button" className="ql-btn bud-idea-btn" disabled={busy} onClick={() => save(raise.tagId, decimal(raise.suggested))}>Raise to {peso(raise.suggested)}</button>}
           </li>)}
         </ul> : <p className="app-empty">{history ? "No ideas right now. They show up when a tag without a budget has spending." : "Ideas couldn’t load this time."}</p>}

@@ -12,6 +12,12 @@ export const demoCategories = categories.map((name, i) => ({
   name,
   amount: ["6000", "4000", "2500", "14000", "1500"][i],
 }));
+export const demoTags = ["Food", "Transportation", "Utilities", "Apartment", "Subscriptions"].map((name, i) => ({
+  id: `40000000-0000-4000-8000-00000000000${i}`,
+  name,
+}));
+// Tag per demo row (index into demoTags), so Today's "by tag" card has something to show.
+const rowTags: (number | null)[] = [null, 3, 0, 0, 1, 4, 0, 0, 2, 0, 1, 0, null];
 export function demoEntries(month: string): LedgerEntry[] {
   return [
     ["01", "Monthly salary", "55000", "income", null],
@@ -32,6 +38,7 @@ export function demoEntries(month: string): LedgerEntry[] {
     revision: 1,
     account_id: account,
     category_id: category === null ? null : demoCategories[Number(category)].id,
+    tag_ids: rowTags[i] === null ? [] : [demoTags[rowTags[i]!].id],
     wallet_id: null,
     type: type as LedgerEntry["type"],
     amount: String(amount),

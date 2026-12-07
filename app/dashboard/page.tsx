@@ -16,6 +16,34 @@ import {
 import { monthlyLimits } from "@/lib/finance/budget";
 import { netWorth } from "@/lib/finance/net-worth";
 import { withVerifiedBalance } from "@/lib/finance/balances";
+import { shiftMonth } from "@/lib/finance/monthly-navigation";
+import { totalCentavos } from "@/lib/finance/today";
+
+type Db = Awaited<ReturnType<typeof createClient>>;
+/** Rows per month above which the pace is skipped rather than shown from a partial total. */
+const HISTORY_ROW_CAP = 1000;
+
+/** Expense totals (centavos) for the three months before `month`, for the "usual pace"
+ * line. Fetches only the amount of expense report rows (no collections). Fails soft:
+ * null on any error or when a month reaches the row cap. */
+async function spendingHistory(db: Db, userId: string, month: string, currentMonth: string): Promise<number[] | null> {
+  // Only finished months count as "usual": never the current (unfinished) month or later.
+  const months = [3, 2, 1].map(back => shiftMonth(month, -back)).filter(previous => previous < currentMonth);
+  if (!months.length) return null;
+  try {
+    const results = await Promise.all(months.map(previous => db.from("finance_report_rows")
+      .select("amount:entry->>amount")
+      .eq("user_id", userId)
+      .eq("report_month", previous)
+      .eq("entry->>type", "expense")
+      .neq("entry->>report_kind", "collection")
+      .limit(HISTORY_ROW_CAP)));
+    if (results.some(result => result.error || !result.data || result.data.length >= HISTORY_ROW_CAP)) return null;
+    return results.map(result => totalCentavos((result.data ?? []).map(row => String(row.amount))));
+  } catch {
+    return null;
+  }
+}
 
 export default async function DashboardPage({
   searchParams,
@@ -28,6 +56,8 @@ export default async function DashboardPage({
     ? query.month!
     : manilaToday().slice(0, 7);
   if (query.view === "reflection") redirect(`/dashboard/reports?month=${month}`);
+  // Today-only extras (pace history, greeting name) load only for the Today view.
+  const todayView = !year && (!query.view || query.view === "overview");
   const data: OverviewData = {
     entries: [],
     categories: [],
@@ -35,6 +65,8 @@ export default async function DashboardPage({
     accounts: [],
     loadedAt: new Date().toISOString(),
   };
+  data.now = data.loadedAt;
+  data.today = manilaToday();
   try {
     const db = await createClient();
     const {
@@ -78,6 +110,8 @@ export default async function DashboardPage({
       tags,
       quickInbox,
       smsInbox,
+      profile,
+      history,
     ] = await Promise.all([
       db
         .from("transactions")
@@ -97,7 +131,7 @@ export default async function DashboardPage({
         .eq("period", "monthly"),
       db
         .from("recurring_transactions")
-        .select("id,description,amount,next_date")
+        .select("id,description,amount,next_date,type")
         .eq("user_id", user.id)
         .eq("is_active", true)
         .gte("next_date", manilaToday())
@@ -121,6 +155,9 @@ export default async function DashboardPage({
       // Head-only counts for Home's "To review"; either table may not be activated.
       db.from("quick_log_inbox").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("state", "needs_review"),
       db.from("card_sms_inbox").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("state", "needs_review"),
+      // Today: greeting name and the "usual pace" comparison. Both are optional.
+      todayView ? db.from("profiles").select("display_name").eq("id", user.id).maybeSingle() : null,
+      todayView && month <= data.today!.slice(0, 7) ? spendingHistory(db, user.id, month, data.today!.slice(0, 7)) : null,
     ]);
     if (
       reporting.error ||
@@ -130,13 +167,13 @@ export default async function DashboardPage({
       accounts.error
     )
       throw new Error(
-        "The ledger is unavailable. The reviewed database migrations may need to be applied.",
+        "Your transactions couldn’t load. Please try again in a moment.",
       );
     if (transactions.data.length > 1000 || reporting.data!.length > 1000)
       throw new Error(
-        "This month exceeds the supported report size. Partial totals are not shown.",
+        "This month has too many transactions to show here, so we’re not showing partial totals.",
       );
-    if (accounts.data.length > 1000) throw new Error("Too many accounts to load a complete overview. Partial net worth is not shown.");
+    if (accounts.data.length > 1000) throw new Error("Too many accounts to show here, so we’re not showing a partial net worth.");
     data.entries = transactions.data.map((t) => ({
       ...entrySchema.parse({
         account_id: t.account_id,
@@ -171,8 +208,19 @@ export default async function DashboardPage({
     data.reviewCount = quickInbox.error || smsInbox.error ? null : (quickInbox.count ?? 0) + (smsInbox.count ?? 0);
     data.tags = tags.error || (tags.data?.length ?? 0)>500 ? [] : tags.data ?? [];
     data.tagsAvailable = !tags.error && (tags.data?.length ?? 0)<=500;
+    data.todayLoaded = todayView;
+    data.displayName = !profile || profile.error ? null : profile.data?.display_name?.trim().split(/\s+/)[0] || null;
+    data.spendingHistory = history;
+    data.upcoming = (commitments.data ?? []).map((c) => ({
+      id: c.id,
+      description: c.description || "Scheduled item",
+      amount: String(c.amount),
+      next_date: c.next_date,
+      type: c.type,
+    }));
     data.commitments = (commitments.data ?? []).map((c) => ({
-      ...c,
+      id: c.id,
+      next_date: c.next_date,
       description: c.description || "Scheduled transaction",
       amount: String(c.amount),
     }));
@@ -189,7 +237,7 @@ export default async function DashboardPage({
       .slice(0, 4);
     if (commitments.error || installments.error)
       data.partial =
-        "Spending loaded. Commitments could not load; those sections may be incomplete.";
+        "Your spending loaded, but upcoming bills couldn’t. That part may be incomplete.";
     if (!data.tagsAvailable) data.partial = [data.partial, "Tags could not load. Please try again shortly."].filter(Boolean).join(" ");
   } catch (error) {
     data.error =

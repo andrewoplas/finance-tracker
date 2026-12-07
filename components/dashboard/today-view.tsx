@@ -1,0 +1,138 @@
+"use client";
+
+import Link from "next/link";
+import { MonthlyLink } from "./monthly-link";
+import { PeriodPicker } from "./period-picker";
+import { minor, type LedgerEntry } from "@/lib/finance/core";
+import type { NetWorth } from "@/lib/finance/net-worth";
+import { spendingInsights } from "@/lib/finance/spending-insights";
+import { daysInMonth, dueLabel, manilaGreeting, previousDay, spendingByTag, usualPace } from "@/lib/finance/today";
+import { tagEmoji } from "@/lib/finance/tag-emoji";
+import { wrapUpHref } from "@/components/layout/nav-items";
+
+export type Upcoming = { id: string; description: string; amount: string; next_date: string; type: string };
+
+/** Whole pesos without decimals ("₱287"); otherwise two decimals ("₱287.50"). */
+export const peso = (cents: number) => new Intl.NumberFormat("en-PH", {
+  style: "currency", currency: "PHP", minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2,
+}).format(cents / 100);
+/** Headline numbers read better in whole pesos; the exact amounts stay in the cards. */
+const wholePeso = (cents: number) => peso(Math.round(cents / 100) * 100);
+const monthLong = (month: string) => new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
+const longDate = (date: string) => new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+const clock = (time: string | null | undefined) => time ? new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(`1970-01-01T${time.slice(0, 5)}:00Z`)) : null;
+
+export function TodayView({
+  month, today, now, displayName, entries, reportEntries, tags, accounts, categories, upcoming, history,
+  netWorth, needsLook, demo, onOpen,
+}: {
+  month: string; today: string; now: string; displayName?: string | null;
+  entries: LedgerEntry[]; reportEntries: LedgerEntry[];
+  tags: { id: string; name: string }[]; accounts: { id: string; name: string }[]; categories: { id: string; name: string }[];
+  upcoming: Upcoming[]; history: number[] | null; netWorth?: NetWorth; needsLook: number; demo: boolean;
+  onOpen: (entry: LedgerEntry) => void;
+}) {
+  const base = demo ? "/demo" : "/dashboard";
+  const isCurrent = month === today.slice(0, 7);
+  const isFuture = month > today.slice(0, 7);
+  const monthName = monthLong(month);
+  const spent = spendingInsights(reportEntries, month, today).total;
+  const monthDays = daysInMonth(month);
+  const pace = history && !isFuture ? usualPace({ spent, history, day: isCurrent ? Number(today.slice(8, 10)) : monthDays, monthDays }) : null;
+  const nowDate = new Date(now);
+  const greeting = `Good ${Number.isNaN(nowDate.valueOf()) ? "day" : manilaGreeting(nowDate)}${displayName ? `, ${displayName}` : ""}`;
+  const accountName = new Map(accounts.map(a => [a.id, a.name]));
+  const tagName = new Map(tags.map(t => [t.id, t.name]));
+  const categoryName = new Map(categories.map(c => [c.id, c.name]));
+  const expenseTotal = (rows: LedgerEntry[]) => rows.filter(t => t.type === "expense").reduce((n, t) => n + minor(t.amount), 0);
+  const byTime = (a: LedgerEntry, b: LedgerEntry) => b.date.localeCompare(a.date) || (b.time ?? "").localeCompare(a.time ?? "") || a.id.localeCompare(b.id);
+  const yesterday = previousDay(today);
+  const todays = entries.filter(t => t.date === today && t.type !== "transfer").sort(byTime);
+  const yesterdaySpent = yesterday.slice(0, 7) === month ? expenseTotal(entries.filter(t => t.date === yesterday)) : null;
+  const recent = isCurrent ? todays : [...entries].filter(t => t.type !== "transfer").sort(byTime).slice(0, 3);
+  const topTags = spendingByTag(reportEntries, month, tags);
+  const activityHref = `${base}?month=${month}&view=transactions`;
+  const emojiFor = (t: LedgerEntry) => t.type === "income" ? "💼" : tagEmoji((t.tag_ids ?? []).map(id => tagName.get(id)).find(Boolean) ?? categoryName.get(t.category_id ?? "") ?? t.description);
+  const paceLine = pace && (Math.abs(pace.difference) < 100
+    ? isCurrent ? `That’s right on your usual pace by day ${pace.day}.` : "That’s about your usual month."
+    : isCurrent ? `That’s ${wholePeso(Math.abs(pace.difference))} ${pace.difference < 0 ? "under" : "over"} your usual pace by day ${pace.day}${pace.difference < 0 ? " 👍" : "."}`
+      : `That’s ${wholePeso(Math.abs(pace.difference))} ${pace.difference < 0 ? "under" : "over"} your usual month.`);
+  const worth = netWorth?.status === "ready" ? `Net worth: ${peso(netWorth.total)}` : null;
+
+  return <div className="today">
+    <div className="today-top">
+      <p className="today-hi">{greeting} · {longDate(today)}</p>
+      <PeriodPicker month={month} allowYear />
+    </div>
+    <h1 className="today-headline">
+      {isCurrent ? <>You’ve spent <mark>{wholePeso(spent)}</mark> so far in {monthName}.</>
+        : isFuture ? spent ? <>{monthName} has <mark>{wholePeso(spent)}</mark> logged so far.</> : <>Nothing logged for {monthName} yet.</>
+        : <>In {monthName} you spent <mark>{wholePeso(spent)}</mark>.</>}
+    </h1>
+    {paceLine && <p className="today-sub">{paceLine}</p>}
+
+    <div className="today-grid">
+      <div className="today-col">
+        <section className="app-card today-o1" aria-labelledby="today-card-title">
+          <div className="app-card-head">
+            <h2 id="today-card-title">{isCurrent ? "Today" : `Latest in ${monthName}`}</h2>
+            {isCurrent && <span className="app-amt">{peso(expenseTotal(todays))} spent</span>}
+          </div>
+          {recent.length ? <ul className="app-list">{recent.map(t => <li key={t.id}>
+            <button type="button" className="app-item" onClick={() => onOpen(t)}>
+              <span className="app-em" aria-hidden="true">{emojiFor(t)}</span>
+              <span className="app-item-text"><b>{t.description}</b><small>{[isCurrent ? clock(t.time) : new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${t.date}T00:00:00Z`)), accountName.get(t.account_id)].filter(Boolean).join(" · ")}</small></span>
+              <span className={`app-amt${t.type === "income" ? " app-in" : ""}`}>{t.type === "income" ? "+" : ""}{peso(minor(t.amount))}</span>
+            </button>
+          </li>)}</ul> : <p className="app-empty">{isCurrent ? "Nothing logged yet today. Type it in the bar above." : "Nothing logged this month."}</p>}
+          <p className="app-card-foot">
+            {isCurrent && !!yesterdaySpent && <>Yesterday you spent {peso(yesterdaySpent)} · </>}
+            <MonthlyLink loadedMonth={month} href={activityHref}>See all activity →</MonthlyLink>
+          </p>
+        </section>
+
+        <section className="app-card today-o3" aria-labelledby="tags-card-title">
+          <div className="app-card-head">
+            <h2 id="tags-card-title">{isCurrent ? "This month by tag" : `${monthName} by tag`}</h2>
+          </div>
+          {topTags.length ? <ul className="tag-spend">{topTags.map(row => <li key={row.id ?? "none"}>
+            <div className="app-row">
+              {row.id ? <MonthlyLink loadedMonth={month} href={`${activityHref}&filter=tag:${row.id}`}><span aria-hidden="true">{tagEmoji(row.name)}</span> {row.name}</MonthlyLink>
+                : <span><span aria-hidden="true">🏷️</span> {row.name}</span>}
+              <span className="app-amt">{peso(row.amount)}</span>
+            </div>
+            <div className="app-track" aria-hidden="true"><i style={{ width: `${spent ? Math.max(2, Math.min(100, (row.amount / spent) * 100)) : 0}%` }} /></div>
+          </li>)}</ul> : <p className="app-empty">No spending yet this month.</p>}
+        </section>
+      </div>
+
+      <div className="today-col">
+        {needsLook > 0 && <section className="app-card app-card-feature today-o2" aria-labelledby="look-card-title">
+          <div className="app-card-head">
+            <h2 id="look-card-title">{needsLook} {needsLook === 1 ? "thing needs" : "things need"} a quick look</h2>
+            <Link className="app-btn-lime" href={`${base}/inbox?month=${month}`}>Start<span className="sr-only"> checking them</span></Link>
+          </div>
+          <p>Check the tag, account or amount. One tap each.</p>
+        </section>}
+
+        <section className="app-card today-o4" aria-labelledby="upcoming-card-title">
+          <div className="app-card-head">
+            <h2 id="upcoming-card-title">Coming up</h2>
+            <Link className="app-card-link" href={demo ? `/demo/plans?month=${month}` : `/dashboard/recurring?month=${month}`}>All bills →</Link>
+          </div>
+          {upcoming.length ? <ul className="app-list">{upcoming.slice(0, 3).map(item => <li key={item.id} className="app-item">
+            <span className="app-em" aria-hidden="true">{item.type === "income" ? "💼" : tagEmoji(item.description, "📅")}</span>
+            <span className="app-item-text"><b>{item.description}</b><small>{dueLabel(today, item.next_date)}</small></span>
+            <span className={`app-amt${item.type === "income" ? " app-in" : ""}`}>{item.type === "income" ? "+" : ""}{peso(minor(item.amount))}</span>
+          </li>)}</ul> : <p className="app-empty">Nothing scheduled. Add your regular bills and paydays to see them here.</p>}
+        </section>
+
+        <p className="today-links today-o5">
+          {worth ? <span>{worth}</span> : !demo && <Link href="/dashboard/accounts">Set your balances to see net worth →</Link>}
+          {(worth || !demo) && <span aria-hidden="true"> · </span>}
+          <Link href={wrapUpHref(month, demo)}>Month wrap-up →</Link>
+        </p>
+      </div>
+    </div>
+  </div>;
+}

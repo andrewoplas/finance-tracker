@@ -10,7 +10,7 @@ export default function ToReviewPage() {
   return <div className="brand-page inbox-page space-y-6">
     <PageHeading title="Activity" description="One place for anything waiting on you before it counts toward spending." />
     <Suspense><ActivityTabs /></Suspense>
-    <Link className="review-link surface" href="/dashboard?view=transactions&filter=pending"><span>Ledger entries marked Needs review</span><ChevronRight size={16} aria-hidden="true" /></Link>
+    <Link className="review-link surface" href="/dashboard?view=transactions&filter=pending"><span>Transactions that need a quick look</span><ChevronRight size={16} aria-hidden="true" /></Link>
     <div className="surface"><SmsWorkspace /></div>
     <div className="surface"><QuickLogWorkspace /></div>
   </div>;

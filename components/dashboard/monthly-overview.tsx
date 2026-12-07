@@ -31,6 +31,9 @@ import {
 import { spentByCategory } from "@/lib/finance/budget";
 import { ActivityTabs } from "@/components/layout/activity-tabs";
 import { AllMonthsSearch } from "@/components/transactions/all-months-search";
+import { TodayView, type Upcoming } from "./today-view";
+import { usePublishNeedsLookCount } from "@/components/layout/needs-look-store";
+import { wrapUpHref } from "@/components/layout/nav-items";
 
 export type OverviewData = {
   netWorth?: NetWorth;
@@ -53,6 +56,16 @@ export type OverviewData = {
   partial?: string;
   loadedAt: string;
   retro?: string;
+  /** Today view extras (month views only). */
+  displayName?: string | null;
+  upcoming?: Upcoming[];
+  /** Spending totals (centavos) of the three previous months; null when unavailable. */
+  spendingHistory?: number[] | null;
+  /** Manila date and the instant the page was built, so server and browser agree. */
+  today?: string;
+  now?: string;
+  /** True when the page loaded Today's extras; a local switch from another view refetches them. */
+  todayLoaded?: boolean;
 };
 const money = (cents: number) =>
   new Intl.NumberFormat("en-PH", {
@@ -114,6 +127,13 @@ export function MonthlyOverview({
   const reportEntries = data.reportEntries ?? entries;
   const budget = data.categories.reduce((n, c) => n + minor(c.amount), 0);
   const pending = entries.filter((t) => t.review_status === "pending");
+  const needsLook = year || data.error ? 0 : pending.length + (data.reviewCount ?? 0);
+  usePublishNeedsLookCount(needsLook);
+  const today = data.today ?? manilaToday();
+  const isToday = view === "overview" && !year;
+  // Views switch in place (no server request); Today's extras are only loaded for
+  // Today, so fetch them once when arriving here from Activity or Budget.
+  useEffect(() => { if (isToday && !demo && !data.error && data.todayLoaded === false) router.refresh(); }, [isToday, demo, data.error, data.todayLoaded, router]);
   const spentCents = spentByCategory(reportEntries, month);
   const spendingCategories = data.categories.map((c) => ({
     ...c,
@@ -167,17 +187,20 @@ export function MonthlyOverview({
       {demo && (
         <div className="demo-banner">
           <span>
-            <b>Demo workspace</b> · Synthetic data. Changes reset when you leave this view.
+            <b>Demo</b> · Made-up numbers. Nothing is saved.
           </span>
           <Link href="/login">
             Sign in <ArrowRight size={14} />
           </Link>
         </div>
       )}
-      <header className="overview-header">
-        <h1>{view === "transactions" ? "Activity" : view === "analysis" ? "Plan" : view === "reflection" ? "Monthly review" : "Home"}</h1>
-        <PeriodPicker month={month} selectedYear={year} allowYear={view === "overview"} />
-      </header>
+      {!(isToday && !data.error) && <header className="overview-header">
+        <h1>{view === "transactions" ? "Activity" : view === "analysis" ? "Budget" : view === "reflection" ? "Month wrap-up" : isToday ? "Today" : "Your year"}</h1>
+        <div className="overview-controls">
+          {view === "transactions" && <Link className="app-pill-link" href={wrapUpHref(month, demo)}>Month wrap-up →</Link>}
+          <PeriodPicker month={month} selectedYear={year} allowYear={view === "overview"} />
+        </div>
+      </header>}
       {view === "analysis" && <PlanningTabs demo={demo} />}
       {view === "transactions" && <ActivityTabs demo={demo} />}
       {view === "transactions" && !demo && <TransactionTools entries={entries} accounts={data.accounts} categories={transactionCategories} />}
@@ -195,9 +218,9 @@ export function MonthlyOverview({
       {data.error ? (
         <section className="surface unavailable" role="alert">
           <CircleHelp />
-          <h2>Your overview couldn’t load</h2>
+          <h2>Your numbers couldn’t load</h2>
           <p>{data.error}</p>
-          <p>We haven’t replaced your ledger with zero balances.</p>
+          <p>We’re not showing zeros in place of your real numbers.</p>
           <a className="solid-button" href={year ? `${base}?year=${year}` : `${base}?month=${month}`}>
             Try again
           </a>
@@ -209,24 +232,13 @@ export function MonthlyOverview({
               {data.partial}
             </div>
           )}
-          {view === "overview" && !year && <div className="home-strip">
-            {(() => {
-              const worth = data.netWorth;
-              const value = !worth ? "—" : worth.status === "ready" ? money(worth.total) : worth.status === "empty" ? "Add an account" : `Check ${worth.unknownCount} ${worth.unknownCount === 1 ? "balance" : "balances"}`;
-              const body = <><span className="home-strip-label">Net worth</span><b>{value}</b><small>{worth?.status === "ready" ? `Across ${worth.accountCount} ${worth.accountCount === 1 ? "account" : "accounts"}` : "Open Accounts"}</small></>;
-              return demo ? <div className="home-strip-item">{body}</div> : <Link className="home-strip-item" href="/dashboard/accounts">{body}<ChevronRight size={16} aria-hidden="true" /></Link>;
-            })()}
-            <Link className="home-strip-item" href={`${base}/inbox?month=${month}`}>
-              <span className="home-strip-label">To review</span>
-              <b>{data.reviewCount == null ? "View" : data.reviewCount}</b>
-              <small>SMS and quick-log items</small>
-              <ChevronRight size={16} aria-hidden="true" />
-            </Link>
-          </div>}
-          {view === "overview" && <>
-            <SpendingInsights tags={data.tags} year={year} entries={reportEntries} month={month} today={manilaToday()} budget={budget} categories={transactionCategories} planHref={demo ? `/demo?month=${month}&view=analysis` : `/dashboard/budgets?month=${month}`} />
-            {!year && <MonthlyLink loadedMonth={month} className="review-link" href={route("transactions", "pending")}><span>Needs review · includes attribution</span><span><b className="review-count">{pending.length}</b><ChevronRight size={16}/></span></MonthlyLink>}
-          </>}
+          {isToday && <TodayView
+            month={month} today={today} now={data.now ?? data.loadedAt} displayName={data.displayName}
+            entries={entries} reportEntries={reportEntries} tags={data.tags ?? []} accounts={data.accounts}
+            categories={transactionCategories} upcoming={data.upcoming ?? []} history={data.spendingHistory ?? null}
+            netWorth={data.netWorth} needsLook={needsLook} demo={demo} onOpen={setSelected}
+          />}
+          {view === "overview" && year && <SpendingInsights tags={data.tags} year={year} entries={reportEntries} month={month} today={manilaToday()} budget={budget} categories={transactionCategories} planHref={demo ? `/demo?month=${month}&view=analysis` : `/dashboard/budgets?month=${month}`} />}
           {view === "analysis" && <div className="analysis-view">
             <section className="surface categories-panel">
               <div className="section-heading">
@@ -329,10 +341,10 @@ export function MonthlyOverview({
 
             </section>
           </div>}
-          {(view === "transactions" || view === "overview") && <section className="surface activity-panel" id="activity">
+          {(view === "transactions" || (view === "overview" && year)) && <section className="surface activity-panel" id="activity">
             <div className="section-heading">
               <div>
-                <h2>{view === "overview" ? "Recent transactions" : filter === "pending" ? "Needs review" : "Transactions"}</h2>
+                <h2>{view === "overview" ? "Latest" : filter === "pending" ? "Needs a quick look" : "Transactions"}</h2>
               </div>
               {view === "overview" ? <MonthlyLink loadedMonth={month} href={route("transactions")}>See all <ChevronRight size={14}/></MonthlyLink> : null}
             </div>
@@ -350,7 +362,7 @@ export function MonthlyOverview({
                 onChange={(e) => setFilter(e.target.value)}
               >
                 <option value="all">All activity</option>
-                <option value="pending">Needs review</option>
+                <option value="pending">Needs a quick look</option>
                 {(data.tags ?? []).map(tag => <option key={tag.id} value={`tag:${tag.id}`}>Tag · {tag.name}</option>)}
                 {transactionCategories.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -395,12 +407,12 @@ export function MonthlyOverview({
                   </span>
                   <span className="activity-category">
                     {t.type === "transfer"
-                      ? "Transfer · excluded from spending"
+                      ? "Transfer · not counted as spending"
                       : (transactionCategories.find((c) => c.id === t.category_id)
                           ?.name ?? "Uncategorized")}
                   </span>
                   {t.review_status === "pending" && (
-                    <span className="pending-dot" aria-label="Needs review" />
+                    <span className="pending-dot" aria-label="Needs a quick look" />
                   )}
                   <strong className={`value-${t.type}`}>
                     {t.type === "income" ? "+" : t.type === "expense" ? "−" : ""}
@@ -433,13 +445,10 @@ export function MonthlyOverview({
               Save reflection
             </button>
           </section>}
-          <footer className="overview-footer">
-            <span>PHP · Asia/Manila · Report month basis</span>
-            <span>
-              {demo ? "Illustrative data" : `Loaded ${data.loadedAt}`} ·
-              Transfers excluded from spending
-            </span>
-          </footer>
+          {!isToday && <footer className="overview-footer">
+            <span>Amounts in pesos · Manila time</span>
+            <span>Transfers between your accounts don’t count as spending</span>
+          </footer>}
         </>
       )}
       <Dialog
@@ -449,7 +458,7 @@ export function MonthlyOverview({
         <DialogContent className="inspection workflow-dialog transaction-dialog" onOpenAutoFocus={event => { event.preventDefault(); inspectorTitle.current?.focus(); }}>
           <DialogHeader className="transaction-dialog-header">
             <DialogTitle ref={inspectorTitle} tabIndex={-1}>Transaction details</DialogTitle>
-            <DialogDescription>Edit details and mark this transaction reviewed.</DialogDescription>
+            <DialogDescription>Change anything that’s off, then save.</DialogDescription>
           </DialogHeader>
           {selected && (
             <TransactionInspector
@@ -470,7 +479,7 @@ export function MonthlyOverview({
                 setNotice(
                   demo
                     ? "Updated in this demo view only."
-                    : "Correction saved with an audit record.",
+                    : "Changes saved.",
                 );
                 if (!demo) router.refresh();
               }}

@@ -169,7 +169,7 @@ export function TodayView({
         </section>
 
         <p className="today-links today-o5">
-          {worth ? <span>{worth}</span> : !demo && <Link href="/dashboard/accounts">Set your balances to see net worth →</Link>}
+          {worth ? <span>{worth}</span> : !demo && <Link href="/dashboard/accounts?setup=1">Set your balances to see net worth →</Link>}
           {(worth || !demo) && <span aria-hidden="true"> · </span>}
           <Link href={wrapUpHref(month, demo)}>Month wrap-up →</Link>
         </p>

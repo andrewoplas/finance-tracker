@@ -21,6 +21,7 @@ function SecondaryNav({ demo, onItemClick }: { demo: boolean; onItemClick?: () =
   const router = useRouter()
   if (demo) {
     return <div className="app-nav-secondary">
+      <Link className="app-nav-link" href="/demo/accounts" onClick={onItemClick} aria-current={pathname === '/demo/accounts' ? 'page' : undefined}><span className="app-nav-emoji" aria-hidden="true">🏦</span>Accounts</Link>
       <p className="app-nav-note">Demo with made-up numbers. Nothing is saved.</p>
       <Link className="app-nav-link" href="/login" onClick={onItemClick}><span className="app-nav-emoji" aria-hidden="true">🔑</span>Sign in</Link>
     </div>

@@ -20,27 +20,31 @@ import { withVerifiedBalance } from "@/lib/finance/balances";
 import { shiftMonth } from "@/lib/finance/monthly-navigation";
 import { totalCentavos } from "@/lib/finance/today";
 import { quickLookSince } from "@/lib/finance/quick-look";
+import { loadAllPages } from "@/lib/finance/paged";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 /** Rows per month above which the pace is skipped rather than shown from a partial total. */
 const HISTORY_ROW_CAP = 1000;
 
 /** Rows for the three months of budget ideas above which ideas are skipped. */
-const IDEAS_ROW_CAP = 3000;
+const IDEAS_ROW_CAP = 5000;
+/** Entries (or report rows) in one month above which the month view shows an error, not partial totals. */
+const MONTH_ROW_CEILING = 5000;
 
 /** Tag ids and amounts of expense report rows (no collections) in `months`, for the
- * Budget page's ideas. One request, capped. Fails soft: null on any error or at the cap. */
+ * Budget page's ideas. Paged, capped. Fails soft: null on any error or at the cap. */
 async function tagHistory(db: Db, userId: string, months: string[]): Promise<HistoryRow[] | null> {
   try {
-    const result = await db.from("finance_report_rows")
+    const result = await loadAllPages((from, to) => db.from("finance_report_rows")
       .select("report_month,tag_ids:entry->tag_ids,amount:entry->>amount")
       .eq("user_id", userId)
       .in("report_month", months)
       .eq("entry->>type", "expense")
       .neq("entry->>report_kind", "collection")
-      .limit(IDEAS_ROW_CAP + 1);
-    if (result.error || !result.data || result.data.length > IDEAS_ROW_CAP) return null;
-    return result.data.map(row => ({
+      .order("report_month").order("entry->>id")
+      .range(from, to), IDEAS_ROW_CAP);
+    if (result.status !== "ok") return null;
+    return result.rows.map(row => ({
       report_month: String(row.report_month),
       tag_ids: Array.isArray(row.tag_ids) ? (row.tag_ids as unknown[]).map(String) : [],
       amount: String(row.amount),
@@ -144,13 +148,16 @@ export default async function DashboardPage({
       history,
       ideasHistory,
     ] = await Promise.all([
-      db
+      // The month's entries and report rows load in pages of 1,000 (the API's per-request
+      // cap) with a stable order, so a busy month is never silently cut off.
+      loadAllPages((from, to) => db
         .from("transactions")
         .select("id,revision,account_id,tag_ids,category_id,wallet_id,type,amount,description,date,time,bill_date,paid_date,report_month,to_account_id,attribution,personal_amount,review_status")
         .eq("user_id", user.id)
         .eq("report_month", month)
         .order("date", { ascending: false })
-        .limit(1001),
+        .order("id")
+        .range(from, to), MONTH_ROW_CEILING),
       db
         .from("categories")
         .select("id,name,type")
@@ -166,12 +173,13 @@ export default async function DashboardPage({
         .order("next_date")
         .limit(4),
       db.from("accounts").select("id,name,balance,opening_balance,is_archived").eq("user_id", user.id).limit(1001),
-      db
+      loadAllPages((from, to) => db
         .from("finance_report_rows")
         .select("entry")
         .eq("user_id", user.id)
         .eq("report_month", month)
-        .limit(1001),
+        .order("entry->>id")
+        .range(from, to), MONTH_ROW_CEILING),
       db
         .from("installment_balances")
         .select("id,due_date,remaining")
@@ -191,20 +199,20 @@ export default async function DashboardPage({
       budgetView ? tagHistory(db, user.id, ideaMonths) : null,
     ]);
     if (
-      reporting.error ||
-      transactions.error ||
+      reporting.status === "error" ||
+      transactions.status === "error" ||
       categories.error ||
       accounts.error
     )
       throw new Error(
         "Your transactions couldn’t load. Please try again in a moment.",
       );
-    if (transactions.data.length > 1000 || reporting.data!.length > 1000)
+    if (transactions.status !== "ok" || reporting.status !== "ok")
       throw new Error(
         "This month has too many transactions to show here, so we’re not showing partial totals.",
       );
     if (accounts.data.length > 1000) throw new Error("Too many accounts to show here, so we’re not showing a partial net worth.");
-    data.entries = transactions.data.map((t) => ({
+    data.entries = transactions.rows.map((t) => ({
       ...entrySchema.parse({
         account_id: t.account_id,
         tag_ids: t.tag_ids,
@@ -236,7 +244,7 @@ export default async function DashboardPage({
     data.budgetLoaded = budgetView;
     data.ideasHistory = ideasHistory;
     data.ideaMonths = ideaMonths;
-    data.reportEntries = reporting.data!.map((r) => r.entry) as LedgerEntry[];
+    data.reportEntries = reporting.rows.map((r) => r.entry) as unknown as LedgerEntry[];
     data.accounts = accounts.data.map(({ id, name }) => ({ id, name }));
     data.netWorth = netWorth(accounts.data.map((account) => ({ ...withVerifiedBalance(account), is_archived: !!account.is_archived })));
     // Quick look skips a source that fails to load, so the count does too.

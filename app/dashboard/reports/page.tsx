@@ -1,146 +1,73 @@
-import { MonthlyReflection } from "@/components/reports/monthly-reflection";
-import { TrendChart } from "@/components/reports/trend-chart";
-import { MonthClose, type CloseItem } from "@/components/reports/month-close";
-import { monthOnly } from "@/lib/finance/core";
-import { PageHeading } from "@/components/layout/page-heading";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import {
-  manilaToday,
-  monthlyReport,
-  type LedgerEntry,
-} from "@/lib/finance/core";
-import Link from "next/link";
-import { redirect } from 'next/navigation'
-const money = (minor: number) =>
-  new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(
-    minor / 100,
-  );
-export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
+import { manilaToday, monthOnly, monthlyReport, type LedgerEntry } from "@/lib/finance/core";
+import { looseEnds, sixMonths, whereItWent } from "@/lib/finance/wrap-up";
+import { WrapUpView } from "@/components/reports/wrap-up-view";
+import { PeriodPicker } from "@/components/dashboard/period-picker";
+import { loadAllPages } from "@/lib/finance/paged";
+import { quickLookSince } from "@/lib/finance/quick-look";
+import { shiftMonth } from "@/lib/finance/monthly-navigation";
+
+/** Six months of report rows above which no totals are shown (rather than partial ones). */
+const ROW_CEILING = 20000;
+
+/** Month wrap-up (URL kept as /dashboard/reports?month=YYYY-MM). */
+export default async function WrapUpPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   const query = await searchParams;
-  const month = monthOnly.safeParse(query.month).success ? query.month! : manilaToday().slice(0, 7);
-  const months = Array.from({ length: 6 }, (_, i) => {
-    const d = new Date(`${month}-01T00:00:00Z`);
-    d.setUTCMonth(d.getUTCMonth() - i);
-    return d.toISOString().slice(0, 7);
-  });
-  const db = await createClient();
-  const {
-    data: { user },
-  } = await db.auth.getUser();
-  if (!user) redirect('/login');
   const today = manilaToday();
-  const [{ data, error }, reflection, pending, quickInbox, smsInbox, accounts, overdue] = await Promise.all([
-    db
-    .from("finance_report_rows")
-    .select("entry")
-    .eq("user_id", user.id)
-    .gte("report_month", months[5])
-    .lte("report_month", month)
-    .limit(1001),
-    db.from('retro_plans').select('notes').eq('user_id', user.id).eq('month', month).maybeSingle(),
-    // Month-close checks: head-only counts and a narrow account read.
-    db.from('transactions').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('report_month', month).eq('review_status', 'pending'),
-    db.from('quick_log_inbox').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('state', 'needs_review'),
-    db.from('card_sms_inbox').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('state', 'needs_review'),
-    db.from('accounts').select('opening_balance').eq('user_id', user.id).eq('is_archived', false).limit(1001),
-    db.from('recurring_transactions').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('is_active', true).lt('next_date', today),
+  const month = monthOnly.safeParse(query.month).success ? query.month! : today.slice(0, 7);
+  const months = sixMonths(month);
+  const db = await createClient();
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) redirect("/login");
+  const [rows, tags, reflection, pending, quickInbox, smsInbox, unset, overdue] = await Promise.all([
+    // Only the fields the totals and "Where it went" need, in pages of 1,000 (the API's
+    // per-request cap) with a stable order, so no row is silently left out.
+    loadAllPages(
+      (from, to) => db.from("finance_report_rows")
+        .select("report_month,type:entry->>type,amount:entry->>amount,personal_amount:entry->>personal_amount,attribution:entry->>attribution,report_kind:entry->>report_kind,tag_ids:entry->tag_ids")
+        .eq("user_id", user.id).gte("report_month", months[0]).lte("report_month", month)
+        .order("report_month").order("entry->>id").range(from, to),
+      ROW_CEILING),
+    db.from("tags").select("id,name").eq("user_id", user.id).limit(501),
+    db.from("retro_plans").select("notes").eq("user_id", user.id).eq("month", month).maybeSingle(),
+    // Loose ends: head-only counts.
+    // In Quick look's range, count what Quick look shows (by entry date); before that, what Activity's "needs a look" filter shows (by month).
+    month >= quickLookSince(today).slice(0, 7)
+      ? db.from("transactions").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("review_status", "pending").gte("date", `${month}-01`).lt("date", `${shiftMonth(month, 1)}-01`)
+      : db.from("transactions").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("report_month", month).eq("review_status", "pending"),
+    db.from("quick_log_inbox").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("state", "needs_review"),
+    db.from("card_sms_inbox").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("state", "needs_review"),
+    db.from("accounts").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("is_archived", false).is("opening_balance", null),
+    db.from("recurring_transactions").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("is_active", true).lt("next_date", today),
   ]);
-  if (error || !data || data.length > 1000)
-    return (
-      <div className="surface" role="alert">
-        <h2>Reports unavailable</h2>
-        <p>
-          We could not load a complete ledger. No partial or zero totals are
-          shown.
-        </p>
-        <a className="text-button" href="/dashboard/reports">
-          Retry
-        </a>
-      </div>
-    );
-  const entries = data
-    .map((row) => row.entry as unknown as Record<string, unknown>)
-    .map((t) => ({
-      ...t,
-      amount: String(t.amount),
-      personal_amount: String(t.personal_amount),
-    })) as LedgerEntry[];
-  const trend = [...months].reverse();
-  const reports = trend.map((m) => monthlyReport(entries, m));
-  const unknownBalances = accounts.error ? null : (accounts.data ?? []).filter((a) => a.opening_balance === null).length;
-  const inboxCount = quickInbox.error || smsInbox.error ? null : (quickInbox.count ?? 0) + (smsInbox.count ?? 0);
-  const closeItems: CloseItem[] = [
-    { label: 'Review ledger entries', done: pending.error ? null : pending.count === 0, detail: pending.error ? 'Could not check' : `${pending.count ?? 0} marked Needs review in ${month}`, href: `/dashboard?month=${month}&view=transactions&filter=pending` },
-    { label: 'Clear the To review queue', done: inboxCount === null ? null : inboxCount === 0, detail: inboxCount === null ? 'Could not check' : `${inboxCount} SMS or quick-log items waiting`, href: '/dashboard/inbox' },
-    { label: 'Match account balances', done: unknownBalances === null ? null : unknownBalances === 0, detail: unknownBalances === null ? 'Could not check' : unknownBalances ? `${unknownBalances} with an unknown opening balance` : 'Every active account has a known balance', href: '/dashboard/plans#reconcile' },
-    { label: 'Catch up recurring payments', done: overdue.error ? null : overdue.count === 0, detail: overdue.error ? 'Could not check' : `${overdue.count ?? 0} active schedules overdue`, href: '/dashboard/recurring' },
-    { label: 'Write a reflection', done: reflection.error ? null : !!reflection.data?.notes?.trim(), detail: reflection.error ? 'Could not check' : reflection.data?.notes?.trim() ? 'Saved for this month' : 'A few lines on how the month went', href: '#reflection' },
-  ];
-  return (
-    <div className="brand-page">
-      <PageHeading title="Monthly review" description="Totals, the six-month trend, your reflection and a checklist to close the month." />
-      <form className="report-month-picker" method="GET"><label className="workflow-field">Report month<input type="month" name="month" defaultValue={month} required /></label><button className="solid-button">View month</button></form>
-      <MonthClose month={month} items={closeItems} />
-      <TrendChart months={trend} income={reports.map((r) => r.income)} spending={reports.map((r) => r.spending)} />
-      <div id="reflection" />
-      <MonthlyReflection key={month} month={month} notes={reflection.data?.notes ?? ''} unavailable={!!reflection.error} />
-      <div className="surface report-surface">
-        <div className="report-table-wrap" role="region" aria-label="Six-month finance report" tabIndex={0}>
-        <table className="report-table">
-          <caption className="sr-only">Monthly report totals in Philippine pesos</caption>
-          <thead>
-            <tr>
-              {[
-                "Month",
-                "Earned income",
-                "Collections",
-                "Spending",
-                "Personal share",
-                "Allocated to others",
-                "Net report amount*",
-              ].map((h) => (
-                <th key={h} scope="col">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {months.map((month) => {
-              const r = monthlyReport(entries, month);
-              return (
-                <tr key={month}>
-                  <td>
-                    <Link
-                      className="text-button"
-                      href={`/dashboard?month=${month}`}
-                    >
-                      {month}
-                    </Link>
-                  </td>
-                  {[
-                    r.income,
-                    r.collected,
-                    r.spending,
-                    r.personal,
-                    r.recoverable,
-                    r.net,
-                  ].map((n, i) => (
-                    <td key={i}>{money(n)}</td>
-                  ))}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        </div>
-        <p className="muted">
-          *Income plus collected reimbursements minus spending on report-month
-          basis; this is not a bank balance or a paid-date cashflow statement.
-          Transfers and card settlements are excluded from spending. Allocated
-          shares do not imply reimbursement has been collected.
-        </p>
-      </div>
-    </div>
-  );
+  if (rows.status !== "ok") return <div className="wrap">
+    <div className="wrap-top"><p className="today-hi">Month wrap-up</p><PeriodPicker month={month} /></div>
+    <section className="app-card wrap-error" role="alert">
+      <h2>Your wrap-up couldn’t load</h2>
+      <p>{rows.status === "too-many" ? "There are too many entries in these six months to add up here, so no totals are shown rather than wrong ones." : "We’re not showing zeros in place of your real numbers."}</p>
+      <a className="txe-btn txe-btn-ink" href={`/dashboard/reports?month=${month}`}>Try again</a>
+    </section>
+  </div>;
+  const entries = rows.rows.map(row => ({
+    type: row.type, report_month: row.report_month, report_kind: row.report_kind, attribution: row.attribution,
+    amount: String(row.amount), personal_amount: row.personal_amount == null ? "0.00" : String(row.personal_amount),
+    tag_ids: Array.isArray(row.tag_ids) ? row.tag_ids as string[] : [],
+  })) as unknown as LedgerEntry[];
+  const reports = months.map(m => monthlyReport(entries, m));
+  const inbox = quickInbox.error || smsInbox.error ? null : (quickInbox.count ?? 0) + (smsInbox.count ?? 0);
+  return <WrapUpView data={{
+    month, today, reports,
+    // Without tag names every entry would look untagged, so show nothing rather than that.
+    where: tags.error || (tags.data?.length ?? 0) > 500 ? null : whereItWent(entries, month, tags.data ?? []),
+    loose: looseEnds({
+      month, today,
+      pendingInMonth: pending.error ? null : pending.count ?? 0,
+      waitingTexts: inbox,
+      unsetBalances: unset.error ? null : unset.count ?? 0,
+      overdueBills: overdue.error ? null : overdue.count ?? 0,
+    }),
+    notes: reflection.data?.notes ?? "",
+    notesUnavailable: !!reflection.error,
+  }} />;
 }

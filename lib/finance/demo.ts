@@ -93,3 +93,23 @@ export function demoInstallments(today: string) {
   const next = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, 18)).toISOString().slice(0, 10);
   return [{ id: "60000000-0000-4000-8000-000000000001", name: "Laptop", total: 3000000, left: 2000000, endsOn: end, nextDue: next }];
 }
+/** Demo entries for the month wrap-up: the usual month plus one bigger purchase that
+ * changes from month to month, so the six-month chart has some shape. */
+export function demoWrapUpEntries(month: string): LedgerEntry[] {
+  const extra = [3200, 0, 7400, 1500, 21800, 2600, 4900, 900, 12500, 3100, 6800, 18400][Number(month.slice(5, 7)) - 1];
+  const base = demoEntries(month);
+  if (!extra) return base;
+  return [...base, { ...base[2], id: "30000000-0000-4000-8000-999999999999", description: "New headphones", amount: String(extra), tag_ids: [], date: `${month}-09`, review_status: "reviewed" }];
+}
+/** Made-up accounts for the demo Accounts page: two balances set, two still to set. */
+export function demoAccounts() {
+  const row = (n: number, name: string, type: "cash" | "bank" | "credit-card" | "e-wallet" | "savings" | "investment", balance: string | null, is_archived = false) =>
+    ({ id: `10000000-0000-4000-8000-00000000000${n}`, name, type, balance, opening_balance: balance === null ? null : "0", is_archived, revision: 1 });
+  return [
+    row(1, "Everyday account", "bank", "48250.75"),
+    row(2, "Savings", "savings", "120000"),
+    row(3, "Cash", "cash", null),
+    row(4, "Travel card", "credit-card", null),
+    row(5, "Old e-wallet", "e-wallet", "0", true),
+  ];
+}

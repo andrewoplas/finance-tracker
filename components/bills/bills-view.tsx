@@ -176,7 +176,7 @@ export function BillsView({ items: initialItems, installments, today, demo = fal
             : <p className="app-empty">No card purchases split into installments.</p>}
           <p className="bills-links">
             <Link href={`${base}/plans`}>Split a card purchase →</Link>
-            {!demo && <Link href={`${base}/cards`}>Cards →</Link>}
+            <Link href={`${base}/accounts#cards`}>This month on your cards →</Link>
           </p>
         </section>
       </div>

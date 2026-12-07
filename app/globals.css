@@ -1109,31 +1109,6 @@ a.home-strip-item:hover { background:var(--accent); }
 .all-months-search a b { font-weight:550; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .all-months-search small { color:var(--muted-foreground); font-size:12px; }
 
-/* Monthly review: six-month trend and close-the-month checklist. */
-.trend-chart { margin:0 0 16px; }
-.trend-chart h2, .month-close h2 { font-size:16px; font-weight:600; }
-.trend-chart-canvas { position:relative; height:240px; margin-top:12px; }
-.month-close { margin-bottom:16px; }
-.month-close-heading { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:8px; }
-.month-close ul { display:flex; flex-direction:column; }
-.month-close li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px; align-items:center; min-height:52px; padding:8px 0; border-top:1px solid var(--border); }
-.month-close li span:not(.sr-only) { display:flex; flex-direction:column; }
-.month-close li small { color:var(--muted-foreground); font-size:12px; }
-.month-close li.done svg { color:var(--income, #21786d); }
-.month-close li.done b { font-weight:500; color:var(--muted-foreground); }
-
-/* Plan → Cards: one statement-style card per credit card. */
-.card-statement { margin-bottom:16px; }
-.card-statement-heading { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
-.card-statement-heading h2 { font-size:16px; font-weight:600; }
-.card-statement-totals { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:12px 0; }
-.card-statement-totals dt { color:var(--muted-foreground); font-size:12px; }
-.card-statement-totals dd { font-size:15px; }
-.card-statement-items li { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-top:1px solid var(--border); }
-.card-statement-items li span:first-child { display:flex; flex-direction:column; min-width:0; }
-.card-statement-items small { color:var(--muted-foreground); font-size:12px; }
-@media(max-width:640px) { .card-statement-totals { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-
 /* App shell, log bar and Today (UI overhaul step 1). Colours come from the
    --app-* tokens so light and dark mode stay in step. */
 :root {
@@ -1611,3 +1586,135 @@ button.ql-chip:hover { box-shadow:inset 0 0 0 1px var(--app-line-strong); }
  .bud .act-controls,.bills .act-controls { justify-content:space-between; }
 }
 .app-item-text .bud-reason { margin-top:1px; color:var(--app-muted); font-size:12.5px; font-style:italic; }
+
+/* Month wrap-up, Accounts and Settings tabs (UI overhaul step 4). Same --app-* tokens. */
+:root { --app-spent:#d6d3c4; --app-ok-bg:#dff3ea; --app-ok-fg:#17554d; }
+.dark { --app-spent:#465155; --app-ok-bg:#1f3a33; --app-ok-fg:#9fe3c8; }
+.wrap-top .month-switch,.acc-cards-head .month-switch { background:transparent; padding:0; }
+.wrap-top .month-switch>span,.wrap-top .period-chip,.acc-cards-head .period-chip { background:var(--app-card); border:1px solid var(--app-line-strong); color:var(--app-ink); }
+.wrap-top .month-switch a,.acc-cards-head .month-switch a { border:1px solid var(--app-line-strong); background:var(--app-card); color:var(--app-ink); }
+.wrap-top .month-switch a:hover,.wrap-top .period-chip:hover,.acc-cards-head .month-switch a:hover,.acc-cards-head .period-chip:hover { background:var(--app-soft); }
+.wrap-top .month-loading,.acc-cards-head .month-loading { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+
+/* Month wrap-up */
+.wrap { padding:2px 4px 24px; color:var(--app-ink); }
+.wrap-top { display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; }
+.wrap-grid { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); grid-template-areas:"chart where" "note loose"; gap:16px; align-items:start; margin-top:22px; }
+.wrap-chart-area { grid-area:chart; min-width:0; }
+.wrap-where { grid-area:where; }
+.wrap-note-area { grid-area:note; min-width:0; }
+.wrap-loose { grid-area:loose; }
+.wrap-legend { display:inline-flex; align-items:center; gap:6px; color:var(--app-muted); font-size:12.5px; white-space:nowrap; }
+.wrap-legend i { display:inline-block; width:9px; height:9px; border-radius:2px; }
+.wrap-legend i+* { margin-right:6px; }
+.wrap-key-earned { background:var(--app-income); }
+.wrap-key-spent { background:var(--app-spent); margin-left:6px; }
+.wrap-chart-canvas { position:relative; height:200px; margin-top:10px; }
+a.wrap-link-row { margin-inline:-8px; width:calc(100% + 16px); padding-inline:8px; border-radius:12px; }
+a.wrap-link-row:hover { background:var(--app-hover); }
+a.wrap-link-row:hover b { text-decoration:underline; text-underline-offset:3px; }
+.wrap-wrap b { white-space:normal; }
+.wrap-fix { display:inline-flex; align-items:center; gap:4px; min-height:40px; padding:0 4px; color:var(--app-ink); font-size:14px; font-weight:750; white-space:nowrap; }
+.wrap-fix:hover { text-decoration:underline; text-underline-offset:3px; }
+.wrap-done { font-weight:600; color:var(--app-ink); }
+.wrap-textarea { display:block; width:100%; min-height:96px; margin-top:8px; padding:12px 14px; border:1.5px solid var(--app-line-strong); border-radius:14px; background:var(--app-card); color:var(--app-ink); font-size:15px; line-height:1.5; resize:vertical; }
+.wrap-textarea::placeholder { color:var(--app-faint); }
+.wrap-textarea:focus { outline:none; border-color:var(--app-ink); }
+.wrap-note h2 label { cursor:text; }
+.wrap-note-foot { display:flex; align-items:center; justify-content:flex-end; gap:12px; margin-top:10px; }
+.wrap-note-status { margin-right:auto; color:var(--app-muted); font-size:13px; font-weight:600; }
+.wrap-numbers { margin-top:18px; }
+.wrap-numbers>summary { display:inline-flex; align-items:center; min-height:40px; padding:0 4px; color:var(--app-muted); font-size:14px; font-weight:650; cursor:pointer; }
+.wrap-numbers>summary:hover { color:var(--app-ink); }
+.wrap-numbers>summary::after,.acc-section .bills-paused>summary::after { content:""; width:7px; height:7px; margin-left:8px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(-45deg); transition:transform .15s; }
+.wrap-numbers[open]>summary::after,.acc-section .bills-paused[open]>summary::after { transform:rotate(45deg); }
+.wrap-table-wrap { overflow-x:auto; margin-top:6px; border:1px solid var(--app-line); border-radius:18px; background:var(--app-card); }
+.wrap-table-wrap:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
+.wrap-table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
+.wrap-table th,.wrap-table td { padding:10px 14px; text-align:right; white-space:nowrap; border-top:1px solid var(--app-line-soft); }
+.wrap-table thead th { border-top:0; color:var(--app-muted); font-size:12.5px; font-weight:650; }
+.wrap-table th:first-child { text-align:left; }
+.wrap-table tbody th { font-weight:650; }
+.wrap-table tbody th a { color:var(--app-ink); }
+.wrap-table tbody th a:hover { text-decoration:underline; text-underline-offset:3px; }
+.wrap-table tr[aria-current] { background:var(--app-hover); }
+.wrap-footnote { max-width:760px; margin:10px 4px 0; color:var(--app-muted); font-size:13px; line-height:1.5; }
+.wrap-error { margin-top:18px; display:grid; justify-items:start; gap:10px; }
+.wrap-error p { margin:0; color:var(--app-muted); }
+
+/* Accounts */
+.acc-section { margin-top:16px; }
+.acc-rows { padding:6px 18px; }
+.acc-row { display:grid; grid-template-columns:40px minmax(0,1fr) auto 36px; align-items:center; gap:14px; min-height:62px; padding:10px 0; }
+.acc-unknown { color:var(--app-muted); font-size:14px; }
+.acc-set { min-height:36px; padding:6px 14px; }
+.acc-rows .bud-confirm,.acc-rows .bud-form { margin-left:54px; }
+.acc-worth-detail { color:var(--app-muted); }
+.act-sub b { color:var(--app-ink); }
+.acc-result { margin:14px 0 0; padding:12px 16px; border-radius:14px; background:var(--app-soft); font-size:14px; font-weight:600; }
+.acc-result:focus { outline:none; }
+.acc-result:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
+.acc-later { margin:14px 0 0; color:var(--app-muted); font-size:14px; }
+.acc-form { align-items:flex-end; }
+.acc-form-hint { flex-basis:100%; margin:0; color:var(--app-muted); font-size:13px; }
+.acc-form-error { flex-basis:100%; margin:0; }
+.acc-date,.acc-text { min-height:44px; padding:6px 12px; border:1.5px solid var(--app-line-strong); border-radius:12px; background:var(--app-card); color:var(--app-ink); font-size:15px; color-scheme:light dark; }
+.acc-text { width:15rem; max-width:100%; }
+.acc-text::placeholder { color:var(--app-faint); }
+.acc-date:focus,.acc-text:focus { outline:none; border-color:var(--app-ink); }
+.acc-wrap b { white-space:normal; }
+.acc-cards { margin-top:16px; }
+.acc-cards-head { flex-wrap:wrap; }
+.acc-charged { color:var(--app-muted); font-weight:500; }
+.acc-setup { max-width:820px; margin-top:16px; padding:22px 24px; }
+.acc-setup-title:focus { outline:none; }
+.acc-setup .today-hi { font-size:14px; }
+.acc-setup .acc-setup-title { margin:2px 0 0; font-size:32px; font-weight:800; line-height:1.15; letter-spacing:-1.1px; }
+.acc-setup-title mark { padding:0 8px; border-radius:10px; background:var(--app-lime); color:var(--app-lime-fg); }
+.acc-setup .today-sub { max-width:720px; font-size:15px; }
+.acc-setup-rows { margin:14px 0 0; padding:0; list-style:none; }
+.acc-setup-rows>li { display:grid; grid-template-columns:40px minmax(0,1fr) minmax(12rem,15rem) 5.5rem; align-items:center; gap:14px; padding:12px 0; border-top:1px solid var(--app-line-soft); }
+.acc-setup-rows>li:first-child { border-top:0; }
+.acc-setup-input { display:grid; gap:4px; min-width:0; }
+.acc-setup-input .bud-amount input { width:100%; }
+.acc-setup-input .bud-error { margin:0; font-size:12px; }
+.acc-skipped .app-item-text,.acc-skipped .bud-amount { opacity:.55; }
+.acc-ok { justify-self:center; padding:3px 12px; border-radius:999px; background:var(--app-ok-bg); color:var(--app-ok-fg); font-size:12.5px; font-weight:700; white-space:nowrap; }
+.acc-skip { justify-self:center; min-height:40px; }
+.acc-skip[aria-pressed="true"] { color:var(--app-ink); }
+.acc-setup-foot { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px 16px; margin-top:12px; padding-top:14px; border-top:1px solid var(--app-line-soft); }
+.acc-setup-foot p { margin:0; color:var(--app-muted); font-size:13px; }
+.acc-save { min-height:44px; padding:10px 22px; border-color:var(--app-lime); background:var(--app-lime); color:var(--app-lime-fg); }
+.acc-dialog .txe-form>.txe-btn { justify-self:start; }
+.acc-dialog .workflow-field small { color:var(--app-muted); }
+
+/* Settings tabs */
+.settings-tabs a { min-height:40px; display:inline-flex; align-items:center; }
+.settings-tabs a[aria-current="page"] { background:var(--app-ink); border-color:var(--app-ink); color:var(--app-ink-fg); }
+.settings-older>summary { display:flex; align-items:center; min-height:44px; font-weight:650; cursor:pointer; }
+.settings-older>.muted { margin:0 0 12px; }
+
+@media(max-width:1100px) {
+ .wrap-grid { grid-template-columns:minmax(0,1fr); grid-template-areas:"chart" "where" "loose" "note"; }
+}
+@media(max-width:800px) {
+ .wrap { padding-inline:0; }
+ .wrap-top .month-switch a,.acc-cards-head .month-switch a { min-width:40px; min-height:40px; }
+ .wrap-top .period-chip,.acc-cards-head .period-chip { min-height:40px; padding:8px 14px; }
+ .wrap-chart-canvas { height:170px; }
+ .acc-rows { padding:4px 12px; }
+ .acc-row { gap:10px; }
+ .acc-rows .bud-confirm,.acc-rows .bud-form { margin-left:0; }
+ .acc-setup { padding:18px 16px; }
+ .acc-setup .acc-setup-title { font-size:26px; letter-spacing:-.8px; }
+ .acc-setup-rows>li { grid-template-columns:40px minmax(0,1fr) auto; grid-template-areas:"em name status" "em input input"; row-gap:8px; gap:8px 10px; }
+ .acc-setup-rows>li>.app-em { grid-area:em; align-self:start; }
+ .acc-setup-rows>li>.app-item-text { grid-area:name; }
+ .acc-setup-rows>li>.acc-setup-input { grid-area:input; }
+ .acc-setup-rows>li>:last-child { grid-area:status; }
+ .acc-setup-input .bud-amount input,.acc-date,.acc-text { font-size:16px; }
+ .acc-setup-foot { flex-direction:column; align-items:stretch; }
+ .acc-setup-foot .bud-form-actions { justify-content:flex-end; }
+}
+.acc-preview { flex-basis:100%; min-height:1.4em; margin:0; font-size:14px; font-variant-numeric:tabular-nums; }
+.acc-preview-note { color:var(--app-muted); }

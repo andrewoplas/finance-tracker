@@ -25,6 +25,7 @@ import { ActivityView } from "./activity-view";
 import { entryName, newestFirst } from "@/lib/finance/activity";
 import { usePublishNeedsLookCount } from "@/components/layout/needs-look-store";
 import { wrapUpHref } from "@/components/layout/nav-items";
+import { WrapUpView, type WrapUpData } from "@/components/reports/wrap-up-view";
 
 export type OverviewData = {
   netWorth?: NetWorth;
@@ -50,7 +51,6 @@ export type OverviewData = {
   error?: string;
   partial?: string;
   loadedAt: string;
-  retro?: string;
   /** Today view extras (month views only). */
   displayName?: string | null;
   upcoming?: Upcoming[];
@@ -61,6 +61,8 @@ export type OverviewData = {
   now?: string;
   /** True when the page loaded Today's extras; a local switch from another view refetches them. */
   todayLoaded?: boolean;
+  /** Month wrap-up for the demo (the app has its own page at /dashboard/reports). */
+  wrapUp?: WrapUpData;
 };
 const money = (cents: number) =>
   new Intl.NumberFormat("en-PH", {
@@ -89,9 +91,9 @@ export function MonthlyOverview({
   const [entries, setEntries] = useState(data.entries);
   const [selected, setSelected] = useState<LedgerEntry | null>(null);
   const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [notes, setNotes] = useState(data.retro ?? "");
-  useEffect(() => { setEntries(data.entries); }, [data.entries]);
+  // Take the server's copy after each refresh (adjusting state during render, not in an effect).
+  const [loadedEntries, setLoadedEntries] = useState(data.entries);
+  if (loadedEntries !== data.entries) { setLoadedEntries(data.entries); setEntries(data.entries); }
   useEffect(() => {
     if (!demo) return;
     const added = (event: Event) => {
@@ -114,29 +116,6 @@ export function MonthlyOverview({
   const isBudget = view === "analysis" && !year;
   useEffect(() => { if (isBudget && !demo && !data.error && data.budgetLoaded === false) router.refresh(); }, [isBudget, demo, data.error, data.budgetLoaded, router]);
   const base = demo ? "/demo" : "/dashboard";
-  async function savePlan() {
-    if (demo) {
-      setNotice("Reflection saved for this demo view only.");
-      return;
-    }
-    setBusy(true);
-    try {
-      const response = await fetch("/api/finance/retro", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ month, notes }),
-      });
-      setNotice(
-        response.ok
-          ? "Monthly reflection saved."
-          : "Could not save. Your draft is still here.",
-      );
-    } catch {
-      setNotice("Connection failed. Your draft is still here.");
-    } finally {
-      setBusy(false);
-    }
-  }
   const transactionCategories = data.transactionCategories ?? data.categories;
   // The year view lists its five latest entries; Activity has its own list.
   const shown = [...entries].sort(newestFirst).slice(0, 5);
@@ -155,7 +134,7 @@ export function MonthlyOverview({
           </Link>
         </div>
       )}
-      {!((isToday || view === "transactions" || isBudget) && !data.error) && <header className="overview-header">
+      {!((isToday || view === "transactions" || isBudget || (view === "reflection" && data.wrapUp)) && !data.error) && <header className="overview-header">
         <h1>{view === "transactions" ? "Activity" : view === "analysis" ? "Budget" : view === "reflection" ? "Month wrap-up" : isToday ? "Today" : "Your year"}</h1>
         <div className="overview-controls">
           {view === "transactions" && <Link className="app-pill-link" href={wrapUpHref(month, demo)}>Month wrap-up →</Link>}
@@ -258,29 +237,9 @@ export function MonthlyOverview({
               ))}</div></div>)}
             {!shown.length && <p className="empty-copy">No transactions in this view.</p>}
           </section>}
-          {view === "reflection" && <section className="surface reflection">
-            <div>
-              <div className="eyebrow">MONTHLY REFLECTION</div>
-              <h2>What will you carry into next month?</h2>
-              <p className="muted">
-                Keep a small, practical plan alongside your actual spending.
-              </p>
-            </div>
-            <label className="sr-only" htmlFor="reflection">
-              Monthly reflection
-            </label>
-            <textarea
-              id="reflection"
-              value={notes}
-              maxLength={5000}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="One thing that worked. One thing to adjust."
-            />
-            <button className="solid-button" disabled={busy} onClick={savePlan}>
-              Save reflection
-            </button>
-          </section>}
-          {!isToday && <footer className="overview-footer">
+          {view === "reflection" && (data.wrapUp ? <WrapUpView key={month} data={data.wrapUp} demo={demo} />
+            : <p className="app-empty">The month wrap-up has its own page. <Link href={wrapUpHref(month, demo)}>Open it →</Link></p>)}
+          {!isToday && view !== "reflection" && <footer className="overview-footer">
             <span>Amounts in pesos · Manila time</span>
             <span>Transfers between your accounts don’t count as spending</span>
           </footer>}

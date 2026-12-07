@@ -1,56 +1,46 @@
-import { PageHeading } from "@/components/layout/page-heading";
-import { createClient } from '@/lib/supabase/server'
-import { formatCurrency } from '@/lib/constants'
-import { AccountList } from '@/components/accounts/account-list'
-import { AddAccountButton } from '@/components/accounts/add-account-button'
-import { PageTransition } from '@/components/ui/page-transition'
-import { ChevronRight, Wallet } from 'lucide-react'
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
+import { createClient } from '@/lib/supabase/server'
+import { manilaToday, monthOnly } from '@/lib/finance/core'
+import { netWorth } from '@/lib/finance/net-worth'
+import { cardMonths } from '@/lib/finance/balance-setup'
+import { loadAllPages } from '@/lib/finance/paged'
+import { AccountsView, type AccountRow } from '@/components/accounts/accounts-view'
 
-export default async function AccountsPage() {
-  const supabase = await createClient()
-  
-  const { data: { user } } = await supabase.auth.getUser()
+/** Accounts: net worth, every account's balance, setting balances, and this month on your cards. */
+export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ month?: string; setup?: string }> }) {
+  const query = await searchParams
+  const today = manilaToday()
+  const month = monthOnly.safeParse(query.month).success ? query.month! : today.slice(0, 7)
+  const db = await createClient()
+  const { data: { user } } = await db.auth.getUser()
   if (!user) redirect('/login')
 
-  const { data: accounts, error } = await supabase
-    .from('accounts')
-    .select('*')
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: true })
+  // Both in parallel: the month's report rows (narrow fields) feed "This month on your cards".
+  const [accounts, report] = await Promise.all([
+    db.from('accounts')
+      .select('id,name,type,balance,opening_balance,is_archived,revision')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: true })
+      .limit(501),
+    // In pages of 1,000 (the API's per-request cap) so card totals never come from a cut-off list.
+    loadAllPages((from, to) => db.from('finance_report_rows')
+      .select('account_id:entry->>account_id,to_account_id:entry->>to_account_id,type:entry->>type,amount:entry->>amount,report_kind:entry->>report_kind')
+      .eq('user_id', user.id).eq('report_month', month)
+      .order('entry->>id').range(from, to), 5000),
+  ])
+  if (accounts.error || accounts.data.length > 500) return <div className="act accounts">
+    <div className="act-head"><div className="act-title"><h1>Accounts</h1></div></div>
+    <p className="bud-note" role="alert">Your accounts couldn’t load, so no balances are shown rather than zeros. <a href="/dashboard/accounts">Try again</a></p>
+  </div>
 
-  if(error)return <div className="surface" role="alert"><h2>Accounts could not load</h2><p>Your balances have not been replaced with zero.</p><a href="/dashboard/accounts">Retry</a></div>
-  const activeAccounts = accounts?.filter(a => !a.is_archived) || []
-  const archivedAccounts = accounts?.filter(a => a.is_archived) || []
-  const totalBalance = activeAccounts.reduce((sum, acc) => sum + Number(acc.balance), 0)
+  const rows: AccountRow[] = accounts.data.map(a => ({
+    id: a.id, name: a.name, type: a.type, revision: a.revision, is_archived: !!a.is_archived,
+    // A balance is only real once it has been set (opening_balance known).
+    balance: a.opening_balance == null || a.balance == null ? null : String(a.balance),
+  }))
+  const cards = rows.filter(a => a.type === 'credit-card' && !a.is_archived)
+  const cardSummary = report.status === 'ok' ? cardMonths(report.rows, cards) : null
 
-  return (
-    <PageTransition>
-      <div className="brand-page space-y-6">
-      {/* Header */}
-      <PageHeading title="Accounts" description={
-        <div className="flex items-center gap-2 mt-1">
-            <Wallet className="h-4 w-4 text-muted-foreground" />
-            <p className="text-muted-foreground">
-              {activeAccounts.some(a=>a.opening_balance===null)?'Balance total:':'Ledger balance total:'} <span className="font-semibold text-foreground">{activeAccounts.some(a=>a.opening_balance===null) ? 'Unknown' : formatCurrency(totalBalance)}</span>
-            </p>
-          </div>
-      } action={<AddAccountButton />} />
-
-      <Link className="review-link surface" href="/dashboard/plans#reconcile"><span>Match balances against a statement or counted cash</span><ChevronRight size={16} aria-hidden="true" /></Link>
-
-      {/* Active Accounts */}
-      <AccountList accounts={activeAccounts} />
-
-        {/* Archived Accounts */}
-        {archivedAccounts.length > 0 && (
-          <div className="space-y-4 pt-4 border-t border-border/50">
-            <h2 className="text-lg font-semibold text-muted-foreground">Archived Accounts</h2>
-            <AccountList accounts={archivedAccounts} isArchived />
-          </div>
-        )}
-      </div>
-    </PageTransition>
-  )
+  return <AccountsView accounts={rows} worth={netWorth(accounts.data.map(a => ({ ...a, is_archived: !!a.is_archived })))}
+    cards={cardSummary} month={month} today={today} setup={query.setup === '1'} />
 }

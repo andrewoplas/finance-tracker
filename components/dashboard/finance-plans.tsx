@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, CalendarDays, ChevronDown, CreditCard, History, Plus, Wallet } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { ArrowLeft, CalendarDays, ChevronDown, CreditCard, History, Plus } from "lucide-react";
 import Link from "next/link";
 import {
   Dialog,
@@ -14,7 +14,6 @@ import {
   type InstallmentItem,
   type InstallmentPlan,
   type Receivable,
-  type WorkspaceAccount,
 } from "@/lib/finance/workspace";
 import { commitOperation } from "@/lib/finance/client";
 import { installments, manilaToday, minor } from "@/lib/finance/core";
@@ -26,25 +25,9 @@ type Mode =
   | { kind: "receivable" }
   | { kind: "pay"; item: InstallmentItem; plan: InstallmentPlan }
   | { kind: "collect"; receivable: Receivable }
-  | {
-      kind: "reconcile";
-      target: WorkspaceAccount;
-      targetType: "account" | "wallet";
-    }
   | { kind: "confirm"; operation: Operation; message: string };
 export function FinancePlans({ demo = false, children }: { demo?: boolean; children?: ReactNode }) {
   const { data, error, loadedAt, refresh } = useFinanceWorkspace(demo);
-  const reconciliation = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    const revealBalanceCheck = () => {
-      if (window.location.hash === "#reconcile" && reconciliation.current) {
-        reconciliation.current.open = true;
-      }
-    };
-    revealBalanceCheck();
-    window.addEventListener("hashchange", revealBalanceCheck);
-    return () => window.removeEventListener("hashchange", revealBalanceCheck);
-  }, [data]);
   const overview = useMemo(() => {
     const transactions = new Map(data?.transactions.map((t) => [t.id, t]));
     const schedules = new Map<string, InstallmentItem[]>();
@@ -61,7 +44,6 @@ export function FinancePlans({ demo = false, children }: { demo?: boolean; child
       schedules,
       remaining: remaining / 100,
       active: data?.installment_plans.filter((p) => schedules.get(p.id)?.some((i) => Number(i.remaining) > 0)).length ?? 0,
-      unknown: (data?.accounts ?? []).filter((a) => a.opening_balance === null).length,
     };
   }, [data]);
   const [mode, setMode] = useState<Mode | null>(null),
@@ -136,16 +118,6 @@ export function FinancePlans({ demo = false, children }: { demo?: boolean; child
           account_id: form.account_id,
           amount: form.amount,
           date: form.date,
-        };
-      else if (mode.kind === "reconcile")
-        operation = {
-          action: "reconcile_balance",
-          id: mode.target.id,
-          target_type: mode.targetType,
-          expected_revision: mode.target.revision,
-          as_of_date: form.date,
-          observed_balance: form.amount,
-          reason: form.reason,
         };
       else operation = mode.operation;
       const result = await commitOperation(operation);
@@ -255,13 +227,6 @@ export function FinancePlans({ demo = false, children }: { demo?: boolean; child
               <span><CreditCard size={18} aria-hidden="true" /> Left to pay</span>
               <strong>{money(overview.remaining)}</strong>
               <small>{overview.active} active installment {overview.active === 1 ? "plan" : "plans"}</small>
-            </a>
-            <a href="#reconcile" className="plans-stat" onClick={() => {
-              if (reconciliation.current) reconciliation.current.open = true;
-            }}>
-              <span><Wallet size={18} aria-hidden="true" /> Balance check</span>
-              <strong>{overview.unknown ? `${overview.unknown} to check` : `${data.accounts.length} balances`}</strong>
-              <small>{overview.unknown ? "Opening balances need confirmation" : data.accounts.length ? "Opening balances are recorded" : "Add an account to get started"}</small>
             </a>
           </div>
           <div className={`plans-primary${data.installment_plans.length ? " has-items" : ""}`}>
@@ -386,61 +351,6 @@ export function FinancePlans({ demo = false, children }: { demo?: boolean; child
       {children}
       {data && (
         <>
-          <details ref={reconciliation} className="surface workflow-section plans-disclosure" id="reconcile">
-            <summary><span className="plans-section-title"><Wallet size={20} aria-hidden="true" /><span><h2>Match your balances</h2><small>Check an account against a statement or counted cash.</small></span></span><ChevronDown size={18} aria-hidden="true" /></summary>
-            <p className="muted">
-              Use a dated statement or counted cash balance. A correction
-              changes the opening baseline and rebuilds the current balance from
-              your ledger. It does not create income or spending.
-            </p>
-            <div className="balance-grid">
-              {[
-                ...data.accounts.map((a) => ({
-                  ...a,
-                  targetType: "account" as const,
-                })),
-              ].map((a) => (
-                <article className="workflow-item" key={a.id}>
-                  <h3>
-                    {a.name} <small>· {a.targetType}</small>
-                  </h3>
-                  <b>{a.opening_balance === null ? 'Unknown' : money(a.balance)}</b>
-                  <p className="muted">
-                    {a.opening_balance === null
-                      ? "Opening balance needs reconciliation"
-                      : `Opening baseline ${money(a.opening_balance)}`}
-                  </p>
-                  <button
-                    className="text-button"
-                    onClick={() =>
-                      open({
-                        kind: "reconcile",
-                        target: a,
-                        targetType: a.targetType,
-                      })
-                    }
-                  >
-                    Reconcile balance
-                  </button>
-                </article>
-              ))}
-            </div>
-            {!data.accounts.length && <p className="empty-copy">Add an account to start checking balances.</p>}
-            <details>
-              <summary>Recent balance corrections</summary>
-              {!data.balance_reconciliations.length && <p className="muted">No balance corrections yet.</p>}
-              {[...data.balance_reconciliations]
-                .sort((a, b) => b.created_at.localeCompare(a.created_at))
-                .slice(0, 10)
-                .map((r) => (
-                  <p className="muted" key={r.id}>
-                    {r.as_of_date} · {r.after_row.name} ·{" "}
-                    {r.before_row.opening_balance === null ? 'Unknown' : money(r.before_row.balance)} → {money(r.after_row.balance)}{" "}
-                    · {r.reason}
-                  </p>
-                ))}
-            </details>
-          </details>
           <details className="surface workflow-section plans-disclosure">
             <summary><span className="plans-section-title"><History size={20} aria-hidden="true" /><span><h2>Settlement history</h2><small>{data.installment_payments.length} recorded payments</small></span></span><ChevronDown size={18} aria-hidden="true" /></summary>
             <p className="muted">
@@ -486,6 +396,7 @@ export function FinancePlans({ demo = false, children }: { demo?: boolean; child
               )}
           </details>
           <p className="plans-footnote">Payments move money between balances. They aren’t counted as new spending or income.</p>
+          <p className="plans-footnote" id="reconcile">To check an account against a statement, use <Link className="text-button" href={demo ? "/demo/accounts" : "/dashboard/accounts"}>Check balance on Accounts →</Link></p>
         </>
       )}
       <Dialog open={!!mode} onOpenChange={(v) => !v && !busy && setMode(null)}>
@@ -500,9 +411,7 @@ export function FinancePlans({ demo = false, children }: { demo?: boolean; child
                     ? "Record an installment payment"
                     : mode?.kind === "collect"
                       ? "Record a collection"
-                      : mode?.kind === "reconcile"
-                        ? "Reconcile a balance"
-                        : "Review this correction"}
+                      : "Review this correction"}
             </DialogTitle>
             <DialogDescription>Review the details before saving changes to your ledger.</DialogDescription>
           </DialogHeader>
@@ -615,24 +524,6 @@ export function FinancePlans({ demo = false, children }: { demo?: boolean; child
                       : mode.receivable.outstanding,
                   )}
                   . Partial amounts are welcome.
-                </p>
-              </>
-            )}
-            {mode?.kind === "reconcile" && (
-              <>
-                <p>
-                  {mode.target.name} · Current balance{" "}
-                  {mode.target.opening_balance === null ? 'Unknown' : money(mode.target.balance)}
-                </p>
-                {field("date", "Statement / counted balance date", "date")}
-                {field("amount", "Observed closing balance (PHP)", "text", {
-                  inputMode: "decimal",
-                })}
-                {field("reason", "Why is this correction needed?")}
-                <p className="muted">
-                  For historical imports, reconcile from a statement before the
-                  first imported transaction. Future-dated ledger entries stay
-                  separate from the observed closing balance.
                 </p>
               </>
             )}

@@ -1,130 +1,70 @@
 'use client'
 
 import { useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogTrigger,
-} from '@/components/ui/dialog'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { Plus } from 'lucide-react'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog'
 import { toast } from 'sonner'
 import { ACCOUNT_TYPES } from '@/lib/constants'
 import { AccountType } from '@/types/database'
 import { useRouter } from 'next/navigation'
 import { saveRecord } from '@/lib/finance/records-client'
+import { accountKind, isCard, observedBalance } from '@/lib/finance/balance-setup'
 
-export function AddAccountButton() {
+export function AddAccountButton({ demo = false }: { demo?: boolean }) {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [name, setName] = useState('')
   const [type, setType] = useState<AccountType>('cash')
   const [balance, setBalance] = useState('')
-
+  const [error, setError] = useState('')
   const router = useRouter()
+  const card = isCard(type)
+
+  const resetForm = () => { setName(''); setType('cash'); setBalance(''); setError(''); setLoading(false) }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    // Blank means "not set yet"; for a card the amount typed is what you owe (stored negative).
+    const opening = balance.trim() ? observedBalance(balance, type) : null
+    if (balance.trim() && opening === null) { setError('Type an amount like 18,450 or 18450.50, or leave it blank.'); return }
+    if (demo) { toast.message('Demo only. Nothing is saved.'); setOpen(false); resetForm(); return }
     setLoading(true)
-
-    const accountType = ACCOUNT_TYPES.find((t) => t.value === type)
-    const opening = balance.replace(/[,\s₱]/g, '')
-
-    const error = await saveRecord({
-      op: 'account.create',
-      name,
-      type,
-      icon: accountType?.icon ?? null,
-      opening_balance: opening === '' ? null : opening,
+    const failure = await saveRecord({
+      op: 'account.create', name, type,
+      icon: ACCOUNT_TYPES.find(t => t.value === type)?.icon ?? null,
+      opening_balance: opening,
     })
-
-    if (error) {
-      toast.error(error)
-      setLoading(false)
-      return
-    }
-
-    toast.success('Account created!')
+    if (failure) { setError(failure); setLoading(false); return }
+    toast.success(`${name.trim()} added`)
     setOpen(false)
     resetForm()
     router.refresh()
   }
 
-  const resetForm = () => {
-    setName('')
-    setType('cash')
-    setBalance('')
-    setLoading(false)
-  }
-
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={value => { setOpen(value); if (!value) resetForm() }}>
       <DialogTrigger asChild>
-        <Button>
-          <Plus className="h-4 w-4" />
-          Add account
-        </Button>
+        <button type="button" className="txe-btn txe-btn-ink">+ Add account</button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="acc-dialog">
         <DialogHeader>
           <DialogTitle>Add account</DialogTitle>
-          <DialogDescription>Add an account and its opening balance.</DialogDescription>
+          <DialogDescription>A bank, cash, card or e-wallet you want to keep track of.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="name">Account Name</Label>
-            <Input
-              id="name"
-              placeholder="e.g., My Wallet, BDO Savings"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label>Account Type</Label>
-            <Select value={type} onValueChange={(v) => setType(v as AccountType)}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {ACCOUNT_TYPES.map((accountType) => (
-                  <SelectItem key={accountType.value} value={accountType.value}>
-                    {accountType.icon} {accountType.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="balance">Verified opening balance (optional)</Label>
-            <Input
-              id="balance"
-              type="number"
-              step="0.01"
-              placeholder="Leave blank if unknown"
-              value={balance}
-              onChange={(e) => setBalance(e.target.value)}
-            />
-          </div>
-
-          <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? 'Creating...' : 'Create account'}
-          </Button>
+        <form onSubmit={handleSubmit} className="txe-form">
+          <label className="workflow-field">Name
+            <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. BDO Savings, Wallet" required maxLength={100} />
+          </label>
+          <label className="workflow-field">Type
+            <select value={type} onChange={e => setType(e.target.value as AccountType)}>
+              {ACCOUNT_TYPES.map(t => <option key={t.value} value={t.value}>{accountKind(t.value).emoji} {accountKind(t.value).label}</option>)}
+            </select>
+          </label>
+          <label className="workflow-field">{card ? 'What you owe on it right now' : 'What’s in it right now'} <small>(optional, you can set it later)</small>
+            <input inputMode="decimal" autoComplete="off" value={balance} onChange={e => { setBalance(e.target.value); setError('') }}
+              placeholder={card ? '₱ you owe…' : '₱ 0.00'} aria-invalid={error ? true : undefined} />
+          </label>
+          {error && <p className="bud-error" role="alert">{error}</p>}
+          <button type="submit" className="txe-btn txe-btn-ink" disabled={loading}>{loading ? 'Adding…' : 'Add account'}</button>
         </form>
       </DialogContent>
     </Dialog>

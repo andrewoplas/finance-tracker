@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { NetWorth } from "@/lib/finance/net-worth";
 import { SpendingInsights } from "./spending-insights";
-import { PlanningTabs } from "@/components/layout/planning-tabs";
 import { MonthlyLink } from "./monthly-link";
 import {PeriodPicker} from "./period-picker";
 import {activityDateLabel, activityTimeLabel} from "@/lib/finance/date-label";
@@ -19,8 +18,9 @@ import {
   X,
 } from "lucide-react";
 import { minor, manilaToday, type LedgerEntry } from "@/lib/finance/core";
-import { spentByCategory } from "@/lib/finance/budget";
+import type { HistoryRow, TagLimit } from "@/lib/finance/budget";
 import { TodayView, type Upcoming } from "./today-view";
+import { BudgetView, type BudgetsStatus } from "./budget-view";
 import { ActivityView } from "./activity-view";
 import { entryName, newestFirst } from "@/lib/finance/activity";
 import { usePublishNeedsLookCount } from "@/components/layout/needs-look-store";
@@ -37,12 +37,15 @@ export type OverviewData = {
   reportEntries?: LedgerEntry[];
   categories: { id: string; name: string; amount: string }[];
   transactionCategories?: { id: string; name: string; type?: string }[];
-  commitments: {
-    id: string;
-    description: string;
-    amount: string;
-    next_date: string;
-  }[];
+  /** Monthly limits per tag; empty when there are none or they couldn't load. */
+  tagBudgets?: TagLimit[];
+  /** "missing" before the tag budgets migration is applied. */
+  budgetsStatus?: BudgetsStatus;
+  /** Budget extras: expense rows of the three months before this one (null when unavailable). */
+  ideasHistory?: HistoryRow[] | null;
+  ideaMonths?: string[];
+  /** True when the page loaded Budget's extras; a local switch from another view refetches them. */
+  budgetLoaded?: boolean;
   accounts: { id: string; name: string }[];
   error?: string;
   partial?: string;
@@ -65,12 +68,6 @@ const money = (cents: number) =>
     currency: "PHP",
     maximumFractionDigits: 2,
   }).format(cents / 100);
-const monthName = (month: string) =>
-  new Intl.DateTimeFormat("en", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${month}-01T00:00:00Z`));
 
 export function MonthlyOverview({
   month,
@@ -114,11 +111,8 @@ export function MonthlyOverview({
   // Views switch in place (no server request); Today's extras are only loaded for
   // Today, so fetch them once when arriving here from Activity or Budget.
   useEffect(() => { if (isToday && !demo && !data.error && data.todayLoaded === false) router.refresh(); }, [isToday, demo, data.error, data.todayLoaded, router]);
-  const spentCents = spentByCategory(reportEntries, month);
-  const spendingCategories = data.categories.map((c) => ({
-    ...c,
-    spent: spentCents.get(c.id) ?? 0,
-  }));
+  const isBudget = view === "analysis" && !year;
+  useEffect(() => { if (isBudget && !demo && !data.error && data.budgetLoaded === false) router.refresh(); }, [isBudget, demo, data.error, data.budgetLoaded, router]);
   const base = demo ? "/demo" : "/dashboard";
   async function savePlan() {
     if (demo) {
@@ -161,14 +155,13 @@ export function MonthlyOverview({
           </Link>
         </div>
       )}
-      {!((isToday || view === "transactions") && !data.error) && <header className="overview-header">
+      {!((isToday || view === "transactions" || isBudget) && !data.error) && <header className="overview-header">
         <h1>{view === "transactions" ? "Activity" : view === "analysis" ? "Budget" : view === "reflection" ? "Month wrap-up" : isToday ? "Today" : "Your year"}</h1>
         <div className="overview-controls">
           {view === "transactions" && <Link className="app-pill-link" href={wrapUpHref(month, demo)}>Month wrap-up →</Link>}
           <PeriodPicker month={month} selectedYear={year} allowYear={view === "overview"} />
         </div>
       </header>}
-      {view === "analysis" && <PlanningTabs demo={demo} />}
       {notice && (
         <div role="status" className="notice">
           {notice}
@@ -201,111 +194,16 @@ export function MonthlyOverview({
             month={month} today={today} now={data.now ?? data.loadedAt} displayName={data.displayName}
             entries={entries} reportEntries={reportEntries} tags={data.tags ?? []} accounts={data.accounts}
             categories={transactionCategories} upcoming={data.upcoming ?? []} history={data.spendingHistory ?? null}
+            budgets={data.tagBudgets ?? []}
             netWorth={data.netWorth} needsLook={needsLook} demo={demo} onOpen={setSelected}
           />}
-          {view === "overview" && year && <SpendingInsights tags={data.tags} year={year} entries={reportEntries} month={month} today={manilaToday()} budget={budget} categories={transactionCategories} planHref={demo ? `/demo?month=${month}&view=analysis` : `/dashboard/budgets?month=${month}`} />}
-          {view === "analysis" && <div className="analysis-view">
-            <section className="surface categories-panel">
-              <div className="section-heading">
-                <h2>Where it went</h2>
-                {!demo && (
-                  <Link href="/dashboard/budgets">
-                    Manage plan <ArrowRight size={14} />
-                  </Link>
-                )}
-              </div>
-              <div className="category-head">
-                <span>CATEGORY</span>
-                <span>SPENT / PLAN</span>
-              </div>
-              {spendingCategories.length ? (
-                spendingCategories.map((c, i) => (
-                  <button
-                    className="category-row"
-                    key={c.id}
-                    onClick={() => {
-                      window.history.pushState(null, "", route("transactions", c.id));
-                    }}
-                  >
-                    <div>
-                      <span>
-                        <i
-                          style={{
-                            background: [
-                              "var(--chart-2)",
-                              "var(--chart-4)",
-                              "var(--warning)",
-                              "var(--chart-3)",
-                              "var(--chart-1)",
-                            ][i % 5],
-                          }}
-                        />
-                        {c.name}
-                      </span>
-                      <span>
-                        <b>{money(c.spent)}</b>{" "}
-                        <small>
-                          /{" "}
-                          {minor(c.amount) ? money(minor(c.amount)) : "No plan"}
-                        </small>
-                      </span>
-                    </div>
-                    <p className="budget-remaining">{minor(c.amount) ? `${money(Math.abs(minor(c.amount)-c.spent))} ${c.spent>minor(c.amount)?"over plan":"remaining"} of ${money(minor(c.amount))}` : "No budget set"}</p>
-                    <div className="category-track" role="progressbar" aria-label={`${c.name} budget used`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={minor(c.amount)?Math.min(100,Math.round(c.spent/minor(c.amount)*100)):0}>
-                      <span
-                        style={{
-                          width: `${minor(c.amount) ? Math.min(100, (c.spent / minor(c.amount)) * 100) : 0}%`,
-                          background:
-                            c.spent > minor(c.amount) && minor(c.amount) > 0
-                              ? "var(--expense)"
-                              : undefined,
-                        }}
-                      />
-                    </div>
-                  </button>
-                ))
-              ) : (
-                <p className="empty-copy">
-                  No categories yet. Your actual spending will appear here once
-                  transactions are categorized.
-                </p>
-              )}
-            </section>
-            <section className="surface commitments-panel">
-              <div className="section-heading">
-                <h2>Coming up</h2>
-                <span className="soft-badge">Commitments</span>
-              </div>
-              <p className="muted">
-                Scheduled amounts, not additional spending.
-              </p>
-              {data.commitments.length ? (
-                data.commitments.slice(0, 4).map((c) => (
-                  <div className="commitment" key={c.id}>
-                    <div className="date-tile">
-                      <small>
-                        {monthName(c.next_date.slice(0, 7)).slice(0, 3)}
-                      </small>
-                      <b>{c.next_date.slice(-2)}</b>
-                    </div>
-                    <span>
-                      <b>{c.description}</b>
-                      <small>Scheduled · not yet posted</small>
-                    </span>
-                    <strong>{money(minor(c.amount))}</strong>
-                  </div>
-                ))
-              ) : (
-                <p className="empty-copy">No upcoming commitments recorded.</p>
-              )}
-              {(
-                <Link className="text-button" href={`${base}/plans?month=${month}`}>
-                  Manage installments <ArrowRight size={14} />
-                </Link>
-              )}
-
-            </section>
-          </div>}
+          {view === "overview" && year && <SpendingInsights tags={data.tags} year={year} entries={reportEntries} month={month} today={manilaToday()} budget={budget} categories={transactionCategories} planHref={`${base}?month=${month}&view=analysis`} />}
+          {isBudget && <BudgetView
+            month={month} today={today} entries={reportEntries} tags={data.tags ?? []}
+            budgets={data.tagBudgets ?? []} status={data.budgetsStatus ?? "ok"}
+            history={data.ideasHistory ?? null} historyMonths={data.ideaMonths ?? []}
+            demo={demo} onNotice={setNotice} onChanged={afterChange}
+          />}
           {view === "transactions" && <ActivityView
             month={month} today={today} entries={entries} setEntries={setEntries}
             tags={data.tags ?? []} tagsAvailable={data.tagsAvailable ?? demo} accounts={data.accounts}

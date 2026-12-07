@@ -223,8 +223,8 @@ export function FinancePlans({ demo = false, children }: { demo?: boolean; child
             Track card purchases, payment schedules, and balances.
           </p>
         </div>
-        <Link className="text-button" href={demo ? "/demo" : "/dashboard"}>
-          <ArrowLeft size={15} aria-hidden="true" /> Overview
+        <Link className="text-button" href={demo ? "/demo/bills" : "/dashboard/recurring"}>
+          <ArrowLeft size={15} aria-hidden="true" /> Bills
         </Link>
       </header>
       {demo && (

@@ -41,4 +41,8 @@ test("the four places route to today's existing pages and keep the month", () =>
   assert.equal(navPlaces({ pathname: "/dashboard/recurring", view: null, month: null }).find(p => p.active)?.name, "Bills");
   assert.equal(navPlaces({ pathname: "/dashboard", view: null, month: null }).find(p => p.active)?.name, "Today");
   assert.equal(navPlaces({ pathname: "/demo/plans", view: null, month: null, demo: true }).find(p => p.active)?.name, "Bills");
+  assert.equal(navPlaces({ pathname: "/demo/bills", view: null, month: null, demo: true }).find(p => p.active)?.name, "Bills");
+  assert.equal(navPlaces({ pathname: "/demo", view: null, month: null, demo: true }).find(p => p.name === "Bills")?.href, "/demo/bills");
+  for (const pathname of ["/dashboard/plans", "/dashboard/cards"]) assert.equal(navPlaces({ pathname, view: null, month: null }).find(p => p.active)?.name, "Bills", pathname);
+  assert.equal(navPlaces({ pathname: "/dashboard", view: "analysis", month: null }).find(p => p.active)?.name, "Budget");
 });

@@ -13,7 +13,8 @@ import {
   ledgerRow,
   type LedgerEntry,
 } from "@/lib/finance/core";
-import { monthlyLimits } from "@/lib/finance/budget";
+import type { HistoryRow } from "@/lib/finance/budget";
+import { isMissingTable } from "@/lib/finance/records";
 import { netWorth } from "@/lib/finance/net-worth";
 import { withVerifiedBalance } from "@/lib/finance/balances";
 import { shiftMonth } from "@/lib/finance/monthly-navigation";
@@ -23,6 +24,31 @@ import { quickLookSince } from "@/lib/finance/quick-look";
 type Db = Awaited<ReturnType<typeof createClient>>;
 /** Rows per month above which the pace is skipped rather than shown from a partial total. */
 const HISTORY_ROW_CAP = 1000;
+
+/** Rows for the three months of budget ideas above which ideas are skipped. */
+const IDEAS_ROW_CAP = 3000;
+
+/** Tag ids and amounts of expense report rows (no collections) in `months`, for the
+ * Budget page's ideas. One request, capped. Fails soft: null on any error or at the cap. */
+async function tagHistory(db: Db, userId: string, months: string[]): Promise<HistoryRow[] | null> {
+  try {
+    const result = await db.from("finance_report_rows")
+      .select("report_month,tag_ids:entry->tag_ids,amount:entry->>amount")
+      .eq("user_id", userId)
+      .in("report_month", months)
+      .eq("entry->>type", "expense")
+      .neq("entry->>report_kind", "collection")
+      .limit(IDEAS_ROW_CAP + 1);
+    if (result.error || !result.data || result.data.length > IDEAS_ROW_CAP) return null;
+    return result.data.map(row => ({
+      report_month: String(row.report_month),
+      tag_ids: Array.isArray(row.tag_ids) ? (row.tag_ids as unknown[]).map(String) : [],
+      amount: String(row.amount),
+    }));
+  } catch {
+    return null;
+  }
+}
 
 /** Expense totals (centavos) for the three months before `month`, for the "usual pace"
  * line. Fetches only the amount of expense report rows (no collections). Fails soft:
@@ -57,12 +83,14 @@ export default async function DashboardPage({
     ? query.month!
     : manilaToday().slice(0, 7);
   if (query.view === "reflection") redirect(`/dashboard/reports?month=${month}`);
-  // Today-only extras (pace history, greeting name) load only for the Today view.
+  // Today-only extras (pace history, greeting name) load only for the Today view,
+  // and the Budget page's three-month history only for Budget.
   const todayView = !year && (!query.view || query.view === "overview");
+  const budgetView = !year && query.view === "analysis";
+  const ideaMonths = [1, 2, 3].map(back => shiftMonth(month, -back));
   const data: OverviewData = {
     entries: [],
     categories: [],
-    commitments: [],
     accounts: [],
     loadedAt: new Date().toISOString(),
   };
@@ -103,7 +131,7 @@ export default async function DashboardPage({
     const [
       transactions,
       categories,
-      budgets,
+      tagBudgets,
       commitments,
       accounts,
       reporting,
@@ -114,6 +142,7 @@ export default async function DashboardPage({
       pendingAll,
       profile,
       history,
+      ideasHistory,
     ] = await Promise.all([
       db
         .from("transactions")
@@ -126,11 +155,8 @@ export default async function DashboardPage({
         .from("categories")
         .select("id,name,type")
         .eq("user_id", user.id),
-      db
-        .from("budgets")
-        .select("category_id,amount,period,start_date")
-        .eq("user_id", user.id)
-        .eq("period", "monthly"),
+      // Fails soft: before the tag budgets migration the table doesn't exist yet.
+      db.from("tag_budgets").select("tag_id,amount").eq("user_id", user.id).limit(501),
       db
         .from("recurring_transactions")
         .select("id,description,amount,next_date,type")
@@ -151,6 +177,7 @@ export default async function DashboardPage({
         .select("id,due_date,remaining")
         .eq("user_id", user.id)
         .gt("remaining", 0)
+        .gte("due_date", manilaToday())
         .order("due_date")
         .limit(4),
       db.from("tags").select("id,name").eq("user_id", user.id).order("name").limit(501),
@@ -161,12 +188,12 @@ export default async function DashboardPage({
       // Today: greeting name and the "usual pace" comparison. Both are optional.
       todayView ? db.from("profiles").select("display_name").eq("id", user.id).maybeSingle() : null,
       todayView && month <= data.today!.slice(0, 7) ? spendingHistory(db, user.id, month, data.today!.slice(0, 7)) : null,
+      budgetView ? tagHistory(db, user.id, ideaMonths) : null,
     ]);
     if (
       reporting.error ||
       transactions.error ||
       categories.error ||
-      budgets.error ||
       accounts.error
     )
       throw new Error(
@@ -202,11 +229,13 @@ export default async function DashboardPage({
       revision: t.revision,
     })) as LedgerEntry[];
     data.transactionCategories = categories.data;
-    const limits = monthlyLimits(budgets.data, month);
-    data.categories = categories.data.filter(c => c.type === "expense").map((c) => ({
-      ...c,
-      amount: decimal(limits.get(c.id) ?? 0),
-    }));
+    data.categories = categories.data.filter(c => c.type === "expense").map((c) => ({ ...c, amount: decimal(0) }));
+    // Tag budgets fail soft to "no budgets"; the Budget page explains a missing table.
+    data.tagBudgets = tagBudgets.error || (tagBudgets.data?.length ?? 0) > 500 ? [] : (tagBudgets.data ?? []).map(b => ({ tag_id: b.tag_id, amount: String(b.amount) }));
+    data.budgetsStatus = !tagBudgets.error ? "ok" : isMissingTable(tagBudgets.error) ? "missing" : "error";
+    data.budgetLoaded = budgetView;
+    data.ideasHistory = ideasHistory;
+    data.ideaMonths = ideaMonths;
     data.reportEntries = reporting.data!.map((r) => r.entry) as LedgerEntry[];
     data.accounts = accounts.data.map(({ id, name }) => ({ id, name }));
     data.netWorth = netWorth(accounts.data.map((account) => ({ ...withVerifiedBalance(account), is_archived: !!account.is_archived })));
@@ -217,26 +246,22 @@ export default async function DashboardPage({
     data.todayLoaded = todayView;
     data.displayName = !profile || profile.error ? null : profile.data?.display_name?.trim().split(/\s+/)[0] || null;
     data.spendingHistory = history;
-    data.upcoming = (commitments.data ?? []).map((c) => ({
-      id: c.id,
-      description: c.description || "Scheduled item",
-      amount: String(c.amount),
-      next_date: c.next_date,
-      type: c.type,
-    }));
-    data.commitments = (commitments.data ?? []).map((c) => ({
-      id: c.id,
-      next_date: c.next_date,
-      description: c.description || "Scheduled transaction",
-      amount: String(c.amount),
-    }));
-    data.commitments = [
-      ...data.commitments,
+    // Coming up: recurring bills and paydays merged by date with card installment dues.
+    data.upcoming = [
+      ...(commitments.data ?? []).map((c) => ({
+        id: c.id,
+        description: c.description || "Scheduled item",
+        amount: String(c.amount),
+        next_date: c.next_date,
+        type: c.type,
+      })),
       ...(installments.data ?? []).flatMap((item) => item.id && item.due_date ? [{
         id: item.id,
-        description: "Card installment · remaining due",
+        description: "Card installment",
         amount: String(item.remaining),
         next_date: item.due_date,
+        type: "expense",
+        kind: "installment" as const,
       }] : []),
     ]
       .sort((a, b) => a.next_date.localeCompare(b.next_date))

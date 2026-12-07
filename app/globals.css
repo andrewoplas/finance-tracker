@@ -1500,3 +1500,113 @@ button.ql-chip:hover { box-shadow:inset 0 0 0 1px var(--app-line-strong); }
  .ql-actions>.ql-btn-lime { order:-1; flex-basis:100%; }
  .ql-keys { display:none; }
 }
+
+/* Budget, Bills and Today's budget lines (UI overhaul step 3). Same --app-* tokens. */
+:root { --app-bar-ok:#1f7a5c; --app-bar-warn:#d99a0b; --app-bar-over:#c2452f; --app-over:#b3402c; }
+.dark { --app-bar-ok:#79d6b3; --app-bar-warn:#e6be75; --app-bar-over:#ff9c8a; --app-over:#ffa7a7; }
+.bud-track { display:block; height:10px; overflow:hidden; border-radius:99px; background:var(--app-soft); }
+.bud-track i { display:block; height:100%; border-radius:99px; background:var(--app-bar-ok); }
+.bud-careful .bud-track i { background:var(--app-bar-warn); }
+.bud-over .bud-track i { background:var(--app-bar-over); }
+.bud-over .bud-words,.bud-over .today-budget-words,b.bud-over { color:var(--app-over); }
+.bud .act-sub b { color:var(--app-ink); }
+.bud .act-controls .txe-btn-ink { min-height:44px; }
+.bud-note { margin:14px 0 0; padding:12px 16px; border-radius:14px; background:var(--app-warn-bg); color:var(--app-warn-fg); font-size:14px; font-weight:600; }
+.bud-error { margin:10px 0 0; color:var(--app-error); font-size:13px; font-weight:600; }
+.bud-rows { margin:18px 0 0; padding:6px 22px; list-style:none; border:1px solid var(--app-line); border-radius:22px; background:var(--app-card); }
+.bud-row-item+.bud-row-item { border-top:1px solid var(--app-line-soft); }
+.bud-row { display:grid; grid-template-columns:40px minmax(120px,190px) minmax(0,1fr) minmax(9rem,max-content) 36px; align-items:center; gap:14px; min-height:64px; padding:10px 0; }
+.bud-name { min-width:0; }
+.bud-name a { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--app-ink); }
+.bud-name a:hover { text-decoration:underline; text-underline-offset:3px; }
+.bud-name b { font-weight:650; }
+.bud-name small { display:block; color:var(--app-muted); font-size:13px; font-variant-numeric:tabular-nums; }
+.bud-words { justify-self:end; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; }
+.bud-menu { display:grid; place-items:center; width:36px; height:36px; border-radius:50%; color:var(--app-muted); }
+.bud-menu:hover,.bud-menu[data-state=open] { background:var(--app-soft); color:var(--app-ink); }
+.bud-menu:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
+.app-menu { min-width:11rem; border-color:var(--app-line); border-radius:14px; background:var(--app-card); color:var(--app-ink); }
+.app-menu [data-slot=dropdown-menu-item] { min-height:40px; padding:8px 12px; border-radius:10px; font-size:14px; font-weight:600; }
+.app-menu [data-slot=dropdown-menu-item]:focus { background:var(--app-soft); color:var(--app-ink); }
+.app-menu [data-slot=dropdown-menu-item][data-variant=destructive] { color:var(--app-danger); }
+.bud-confirm,.bud-form { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0 0 12px 54px; padding:12px 14px; border-radius:14px; background:var(--app-soft); font-size:14px; }
+.bud-confirm p { flex-basis:100%; margin:0; font-weight:600; }
+.bud-form { align-items:flex-end; }
+.bud-field { display:grid; gap:4px; color:var(--app-muted); font-size:12px; font-weight:600; min-width:0; }
+.bud-field select,.bud-amount { min-height:44px; border:1.5px solid var(--app-line-strong); border-radius:12px; background:var(--app-card); color:var(--app-ink); font-size:15px; font-weight:500; }
+.bud-field select { padding:6px 10px; min-width:200px; max-width:100%; }
+.bud-amount { display:flex; align-items:center; gap:4px; padding:0 12px; }
+.bud-amount:focus-within { border-color:var(--app-ink); }
+.bud-amount input { width:9rem; min-width:0; min-height:40px; border:0; background:transparent; color:var(--app-ink); font:inherit; font-variant-numeric:tabular-nums; outline:none; }
+.bud-amount input[aria-invalid] { color:var(--app-error); }
+.bud-form-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.bud-new { display:grid; gap:12px; margin-top:16px; }
+.bud-new-fields { display:flex; flex-wrap:wrap; gap:12px; }
+.bud-new .bud-form-actions { justify-content:flex-start; }
+.bud-empty { margin-top:18px; }
+.bud-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; margin-top:16px; }
+.bud-idea-btn { min-height:40px; padding:8px 14px; font-size:13px; }
+.bud-outside { margin:4px 0 12px; color:var(--app-muted); font-size:14px; }
+.bud-tag-link { display:inline-flex; align-items:center; min-height:40px; padding:8px 16px; border-radius:999px; background:var(--app-ink); color:var(--app-ink-fg); font-size:13px; font-weight:700; }
+.bud-tag-link:hover { box-shadow:0 0 0 2px var(--app-line-strong); }
+.today-sub-2 { margin-top:2px; font-size:14px; }
+.today-budget-link { color:var(--app-ink); font-weight:650; text-decoration:underline; text-underline-offset:3px; }
+.today-budgets { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; margin:8px 0 4px; padding:0; list-style:none; }
+.today-budgets li { min-width:0; }
+.today-budgets .app-row { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:2px 8px; font-weight:650; }
+.today-budgets .app-row>:first-child { min-width:0; overflow-wrap:anywhere; }
+.today-budgets .bud-track { margin-top:8px; }
+.today-budgets small { display:block; margin-top:6px; color:var(--app-muted); font-size:12.5px; }
+.app-back-link { display:inline-flex; align-items:center; min-height:40px; margin-bottom:4px; color:var(--app-muted); font-size:14px; font-weight:650; }
+.app-back-link:hover { color:var(--app-ink); }
+
+/* Bills */
+.bills .act-controls .txe-btn-ink { min-height:44px; }
+.bills-grid { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:16px; align-items:start; margin-top:10px; }
+.bills-timeline { min-width:0; }
+.bills-timeline>section:first-child .act-day-head { margin-top:8px; }
+.bills-rows { padding:6px 18px; }
+.bill-row { display:grid; grid-template-columns:44px 40px minmax(0,1fr) auto 36px; align-items:center; gap:14px; min-height:62px; padding:10px 0; }
+.bills-rows>li+li { border-top:1px solid var(--app-line-soft); }
+.bill-day { display:grid; justify-items:center; line-height:1.1; }
+.bill-day b { font-size:20px; font-weight:750; font-variant-numeric:tabular-nums; }
+.bill-day small { color:var(--app-muted); font-size:12.5px; }
+.bill-paused { opacity:.72; }
+.bills-rows .bud-confirm { margin-left:58px; }
+.bills-overdue { color:var(--app-over); }
+.bills-paused { margin-top:18px; }
+.bills-paused>summary { display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:0 4px; color:var(--app-muted); font-size:13px; font-weight:650; cursor:pointer; }
+.bills-paused>summary:hover { color:var(--app-ink); }
+.bills-side { display:grid; gap:16px; min-width:0; }
+.bills-plans { display:grid; gap:14px; margin:4px 0 0; padding:0; list-style:none; }
+.bills-plans p { margin:0; color:var(--app-muted); font-size:14px; }
+.bills-plans p b { color:var(--app-ink); font-weight:650; }
+.bills-plans .bud-track { margin-top:10px; }
+.bills-plans .bud-track i { background:var(--app-ink); }
+.bills-plans small { display:block; margin-top:6px; color:var(--app-muted); font-size:12.5px; }
+.bills-links { display:flex; flex-wrap:wrap; gap:4px 18px; margin:12px 0 0; }
+.bills-links a { display:inline-flex; align-items:center; min-height:36px; color:var(--app-ink); font-size:13.5px; font-weight:700; }
+.bills-links a:hover { text-decoration:underline; text-underline-offset:3px; }
+@media(max-width:1100px) {
+ .bills-grid { grid-template-columns:minmax(0,1fr); }
+ .bud-row { grid-template-columns:40px minmax(0,1fr) auto 36px; grid-template-areas:"em name words menu" "em track track track"; row-gap:8px; }
+ .bud-row>.app-em { grid-area:em; align-self:start; }
+ .bud-row>.bud-name { grid-area:name; }
+ .bud-row>.bud-track { grid-area:track; }
+ .bud-row>.bud-words { grid-area:words; }
+ .bud-row>:last-child { grid-area:menu; }
+}
+@media(max-width:800px) {
+ .bud-rows { padding:4px 16px; border-radius:20px; }
+ .bud-grid { grid-template-columns:minmax(0,1fr); }
+ .bud-confirm,.bud-form { margin-left:0; }
+ .bud-field select { min-width:0; width:100%; font-size:16px; }
+ .bud-amount input { font-size:16px; }
+ .bud-new-fields>label { flex:1 1 160px; }
+ .today-budgets { grid-template-columns:minmax(0,1fr); gap:14px; }
+ .bills-rows { padding:4px 12px; }
+ .bill-row { grid-template-columns:34px 40px minmax(0,1fr) auto 32px; gap:10px; }
+ .bill-day b { font-size:18px; }
+ .bills-rows .bud-confirm { margin-left:0; }
+ .bud .act-controls,.bills .act-controls { justify-content:space-between; }
+}

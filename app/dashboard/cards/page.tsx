@@ -2,10 +2,10 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { PageHeading } from '@/components/layout/page-heading'
-import { PlanningTabs } from '@/components/layout/planning-tabs'
 import { withVerifiedBalance } from '@/lib/finance/balances'
 import { manilaToday, minor, monthOnly, type LedgerEntry } from '@/lib/finance/core'
 
+const BillsBackLink = () => <Link className="app-back-link" href="/dashboard/recurring">← Bills</Link>
 const money = (cents: number) => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(cents / 100)
 const monthLabel = (month: string) => new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`))
 
@@ -24,7 +24,7 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
     db.from('finance_report_rows').select('entry').eq('user_id', user.id).eq('report_month', month).limit(1001),
   ])
   if (cards.error || rows.error || !rows.data || rows.data.length > 1000) {
-    return <div className="brand-page"><PlanningTabs /><div className="surface" role="alert"><h2>Cards could not load</h2><p>No partial card totals are shown.</p><a className="text-button" href="/dashboard/cards">Retry</a></div></div>
+    return <div className="brand-page"><BillsBackLink /><div className="surface" role="alert"><h2>Cards could not load</h2><p>No partial card totals are shown.</p><a className="text-button" href="/dashboard/cards">Retry</a></div></div>
   }
   const entries = rows.data.map(row => row.entry as unknown as LedgerEntry & { to_account_id?: string | null })
   const active = (cards.data ?? []).filter(card => !card.is_archived)
@@ -37,7 +37,7 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
     return { card, verified, charges, installments, credits, chargeTotal: sum(charges), installmentTotal: sum(installments), creditTotal: sum(credits) }
   })
   return <div className="brand-page cards-page">
-    <PlanningTabs />
+    <BillsBackLink />
     <PageHeading title="Cards" description={`What each credit card charged in ${monthLabel(month)}. Uses the report month as the statement period.`} />
     <form className="report-month-picker" method="GET"><label className="workflow-field">Month<input type="month" name="month" defaultValue={month} required /></label><button className="solid-button">View month</button></form>
     {!statements.length && <p className="empty-copy">No credit card accounts yet. <Link className="text-button" href="/dashboard/accounts">Add one in Accounts</Link></p>}

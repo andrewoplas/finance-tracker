@@ -54,3 +54,42 @@ export function demoEntries(month: string): LedgerEntry[] {
     review_status: i === 9 || i === 11 ? "pending" : "reviewed",
   }));
 }
+/** Demo monthly limits per tag: Food, Transportation, Apartment and Subscriptions
+ * (Utilities is left without one so "Ideas from your spending" has something to say). */
+export const demoTagBudgets = [
+  { tag_id: demoTags[0].id, amount: "12000" },
+  { tag_id: demoTags[1].id, amount: "350" },
+  { tag_id: demoTags[3].id, amount: "12000" },
+  { tag_id: demoTags[4].id, amount: "120" },
+];
+/** The demo's three months of history for budget ideas, in the shape the server loads. */
+export function demoBudgetHistory(months: string[]) {
+  return months.flatMap(month => demoEntries(month)
+    .filter(entry => entry.type === "expense")
+    .map(entry => ({ report_month: month, tag_ids: entry.tag_ids ?? [], amount: entry.amount })));
+}
+/** Demo bills and paydays around `today` (YYYY-MM-DD), for the demo Bills page. */
+export function demoBills(today: string) {
+  const day = (offset: number) => new Date(Date.parse(`${today}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
+  const month = today.slice(0, 7);
+  const nextMonth = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1)).toISOString().slice(0, 7);
+  const thisMonthOr = (dd: string, fallback: number) => `${month}-${dd}` > today ? `${month}-${dd}` : day(fallback);
+  const row = (id: number, description: string, amount: string, type: "income" | "expense", frequency: "weekly" | "semimonthly" | "monthly" | "yearly", next_date: string, account: string, is_active = true) =>
+    ({ id: `50000000-0000-4000-8000-${String(id).padStart(12, "0")}`, description, amount, type, frequency, next_date, is_active, account, category: null, next_time: null, anchor_day: null });
+  return [
+    row(1, "Payday", "27500", "income", "semimonthly", thisMonthOr("15", 7), "Everyday account"),
+    row(2, "Internet bill", "1699", "expense", "monthly", day(3), "Everyday account"),
+    row(3, "Music subscription", "149", "expense", "monthly", day(5), "Everyday account"),
+    row(4, "Apartment rent", "12000", "expense", "monthly", `${nextMonth}-02`, "Everyday account"),
+    row(5, "Water", "450", "expense", "monthly", thisMonthOr("26", 18), "Cash"),
+    row(6, "Gym", "1500", "expense", "monthly", thisMonthOr("22", 14), "Everyday account"),
+    row(7, "Car insurance", "18000", "expense", "yearly", `${nextMonth}-20`, "Everyday account"),
+    row(8, "Streaming", "549", "expense", "monthly", day(12), "Everyday account", false),
+  ];
+}
+/** A made-up card installment plan for the demo Bills page. */
+export function demoInstallments(today: string) {
+  const end = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) + 7, 18)).toISOString().slice(0, 10);
+  const next = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, 18)).toISOString().slice(0, 10);
+  return [{ id: "60000000-0000-4000-8000-000000000001", name: "Laptop", total: 3000000, left: 2000000, endsOn: end, nextDue: next }];
+}

@@ -1,5 +1,5 @@
 import { MonthlyOverview } from "@/components/dashboard/monthly-overview";
-import { demoEntries, demoCategories, demoTags } from "@/lib/finance/demo";
+import { demoEntries, demoCategories, demoTags, demoTagBudgets, demoBudgetHistory } from "@/lib/finance/demo";
 import { isReportYear } from "@/lib/finance/year-report";
 import { manilaToday, monthOnly, monthlyReport } from "@/lib/finance/core";
 import { shiftMonth } from "@/lib/finance/monthly-navigation";
@@ -22,7 +22,9 @@ export default async function DemoPage({
     { id: "1", description: "Payday", amount: "55000", next_date: `${shiftMonth(today.slice(0, 7), 1)}-01`, type: "income" },
     { id: "2", description: "Internet bill", amount: "1699", next_date: `${today.slice(0, 7)}-25`, type: "expense" },
     { id: "3", description: "Music subscription", amount: "149", next_date: `${today.slice(0, 7)}-28`, type: "expense" },
+    { id: "4", description: "Card installment", amount: "2500", next_date: `${today.slice(0, 7)}-18`, type: "expense", kind: "installment" as const },
   ].filter(item => item.next_date >= today).sort((a, b) => a.next_date.localeCompare(b.next_date));
+  const ideaMonths = [1, 2, 3].map(back => shiftMonth(month, -back));
   return (
     <MonthlyOverview
       year={year} key={year ?? month} view={["overview", "transactions", "analysis", "reflection"].includes(query.view ?? "") ? query.view : "overview"}
@@ -41,7 +43,10 @@ export default async function DemoPage({
             name: "Everyday account",
           },
         ],
-        commitments: upcoming.map(({ id, description, amount, next_date }) => ({ id, description, amount, next_date })),
+        tagBudgets: demoTagBudgets,
+        budgetsStatus: "ok",
+        ideasHistory: demoBudgetHistory(ideaMonths),
+        ideaMonths,
         upcoming,
         spendingHistory: [3, 2, 1].map(back => monthlyReport(demoEntries(shiftMonth(month, -back)), shiftMonth(month, -back)).spending),
         needsLook: demoQuickLookItems(today).length,

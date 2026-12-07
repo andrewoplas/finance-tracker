@@ -20,13 +20,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Account, Category, RecurringTransaction } from '@/types/database'
 import { useRouter } from 'next/navigation'
 import { saveRecord } from '@/lib/finance/records-client'
+import { manilaToday } from '@/lib/finance/core'
 
-export function AddRecurringButton() {
+/** "+ Add a bill or payday": a repeating expense (bill) or income (payday) that logs itself when due. */
+export function AddRecurringButton({ demo = false }: { demo?: boolean }) {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [accounts, setAccounts] = useState<Account[]>([])
@@ -38,7 +39,7 @@ export function AddRecurringButton() {
   const [amount, setAmount] = useState('')
   const [description, setDescription] = useState('')
   const [frequency, setFrequency] = useState<RecurringTransaction['frequency']>('monthly')
-  const [nextDate, setNextDate] = useState(new Date().toISOString().split('T')[0])
+  const [nextDate, setNextDate] = useState(manilaToday)
 
   const supabase = createClient()
   const router = useRouter()
@@ -57,13 +58,17 @@ export function AddRecurringButton() {
       setCategories(categoriesRes.data || [])
     }
 
-    if (open) fetchData()
-  }, [open, supabase])
+    if (open && !demo) fetchData()
+  }, [open, supabase, demo])
 
   const filteredCategories = categories.filter(c => c.type === type)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (demo) {
+      toast.message('Demo only. Sign in to add your bills and paydays.')
+      return
+    }
     if (type === 'expense' && !categoryId) {
       toast.error('Choose a category for this expense')
       return
@@ -87,7 +92,7 @@ export function AddRecurringButton() {
       return
     }
 
-    toast.success('Recurring transaction added!')
+    toast.success(type === 'income' ? 'Payday added' : 'Bill added')
     setOpen(false)
     resetForm()
     router.refresh()
@@ -100,22 +105,19 @@ export function AddRecurringButton() {
     setAmount('')
     setDescription('')
     setFrequency('monthly')
-    setNextDate(new Date().toISOString().split('T')[0])
+    setNextDate(manilaToday())
     setLoading(false)
   }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>
-          <Plus className="h-4 w-4" />
-          Add Recurring
-        </Button>
+        <button type="button" className="txe-btn txe-btn-ink">+ Add a bill or payday</button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add recurring transaction</DialogTitle>
-          <DialogDescription>Set up a repeating transaction schedule.</DialogDescription>
+          <DialogTitle>Add a bill or payday</DialogTitle>
+          <DialogDescription>{demo ? 'Demo with made-up numbers. Nothing is saved.' : 'It logs itself on each due date, in Manila time.'}</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Type Toggle */}
@@ -126,9 +128,10 @@ export function AddRecurringButton() {
                 type="button"
                 variant={type === t ? 'default' : 'outline'}
                 onClick={() => setType(t)}
-                className="flex-1 capitalize"
+                className="flex-1"
+                aria-pressed={type === t}
               >
-                {t}
+                {t === 'expense' ? 'Bill (money out)' : 'Payday (money in)'}
               </Button>
             ))}
           </div>
@@ -183,7 +186,7 @@ export function AddRecurringButton() {
 
           {/* Frequency */}
           <div className="space-y-2">
-            <Label>Frequency</Label>
+            <Label>How often</Label>
             <Select value={frequency} onValueChange={(v) => setFrequency(v as RecurringTransaction['frequency'])}>
               <SelectTrigger>
                 <SelectValue />
@@ -200,7 +203,7 @@ export function AddRecurringButton() {
 
           {/* Next Date */}
           <div className="space-y-2">
-            <Label htmlFor="nextDate">Next Date</Label>
+            <Label htmlFor="nextDate">Next date</Label>
             <Input
               id="nextDate"
               type="date"
@@ -212,17 +215,17 @@ export function AddRecurringButton() {
 
           {/* Description */}
           <div className="space-y-2">
-            <Label htmlFor="description">Description (optional)</Label>
+            <Label htmlFor="description">Name</Label>
             <Input
               id="description"
-              placeholder="e.g., Netflix subscription"
+              placeholder={type === 'income' ? 'e.g., Payday' : 'e.g., Apartment rent'}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
 
           <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? 'Adding...' : 'Add recurring transaction'}
+            {loading ? 'Adding…' : type === 'income' ? 'Add payday' : 'Add bill'}
           </Button>
         </form>
       </DialogContent>

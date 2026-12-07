@@ -45,7 +45,8 @@ export function Sidebar({ demo = false }: { demo?: boolean }) {
   const pathname = usePathname()
   const search = useSearchParams()
   const needsLook = useNeedsLookCount()
-  const places = navPlaces({ pathname, view: search.get('view'), month: search.get('month'), demo })
+  const month = search.get('month')
+  const places = navPlaces({ pathname, view: search.get('view'), month, demo })
   const home = demo ? '/demo' : '/dashboard'
 
   return (
@@ -72,11 +73,16 @@ export function Sidebar({ demo = false }: { demo?: boolean }) {
         <Link className="app-sidebar-logo" href={home} aria-label="Finance, go to Today"><BrandLogo /></Link>
         <nav aria-label="Main" className="app-nav">
           {places.map(place => (
-            <MonthlyLink key={place.name} href={place.href} className="app-nav-link" aria-current={place.active ? 'page' : undefined}>
-              <span className="app-nav-emoji" aria-hidden="true">{place.emoji}</span>
-              {place.name}
-              {place.badge && needsLook > 0 && <span className="app-nav-count"><span aria-hidden="true">{needsLook}</span><span className="sr-only">, {needsLook} {needsLook === 1 ? 'thing needs' : 'things need'} a quick look</span></span>}
-            </MonthlyLink>
+            <div key={place.name} className="app-nav-item">
+              <MonthlyLink href={place.href} className="app-nav-link" aria-current={place.active ? 'page' : undefined}>
+                <span className="app-nav-emoji" aria-hidden="true">{place.emoji}</span>
+                {place.name}
+              </MonthlyLink>
+              {/* The count is its own link to Quick look (a link can't sit inside another link). */}
+              {place.badge && needsLook > 0 && <Link className="app-nav-count" href={`${home}/inbox${month ? `?month=${month}` : ''}`}
+                aria-current={pathname === `${home}/inbox` ? 'page' : undefined}
+                aria-label={`Quick look: ${needsLook} ${needsLook === 1 ? 'thing needs' : 'things need'} a look`}>{needsLook}</Link>}
+            </div>
           ))}
         </nav>
         <SecondaryNav demo={demo} />

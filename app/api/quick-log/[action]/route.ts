@@ -11,13 +11,10 @@ export async function GET(_request:Request,context:Context){
  if((await context.params).action!=='workspace')return json({error:'Unknown action'},404);
  try{
   const db=await createClient();const {data:{user},error}=await db.auth.getUser();if(error||!user)return json({error:'Unauthorized'},401);
-  const [keys,inbox,accounts]=await Promise.all([
-   db.rpc('manage_quick_log_credential',{p_action:'list'}),
-   db.from('quick_log_inbox').select('id,entry,revision',{count:'exact'}).eq('user_id',user.id).eq('state','needs_review').order('created_at').limit(50),
-   db.from('accounts').select('id,name').eq('user_id',user.id).eq('is_archived',false),
-  ]);
-  const failed=[keys,inbox,accounts].find(v=>v.error);if(failed){logServerError('quick-log.workspace',failed.error);return unavailable();}
-  return json({keys:keys.data,inbox:inbox.data,total:inbox.count,accounts:accounts.data});
+  // Settings shows only the keys; possible repeats are checked in Quick look.
+  const keys=await db.rpc('manage_quick_log_credential',{p_action:'list'});
+  if(keys.error){logServerError('quick-log.workspace',keys.error);return unavailable();}
+  return json({keys:keys.data});
  }catch(error){logServerError('quick-log.workspace',error);return unavailable();}
 }
 export async function POST(request:Request,context:Context){

@@ -110,6 +110,7 @@ export default async function DashboardPage({
       tags,
       quickInbox,
       smsInbox,
+      pendingAll,
       profile,
       history,
     ] = await Promise.all([
@@ -152,9 +153,10 @@ export default async function DashboardPage({
         .order("due_date")
         .limit(4),
       db.from("tags").select("id,name").eq("user_id", user.id).order("name").limit(501),
-      // Head-only counts for Home's "To review"; either table may not be activated.
+      // Head-only counts for Quick look (same sources as its queue); either inbox may not be activated.
       db.from("quick_log_inbox").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("state", "needs_review"),
       db.from("card_sms_inbox").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("state", "needs_review"),
+      db.from("transactions").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("review_status", "pending"),
       // Today: greeting name and the "usual pace" comparison. Both are optional.
       todayView ? db.from("profiles").select("display_name").eq("id", user.id).maybeSingle() : null,
       todayView && month <= data.today!.slice(0, 7) ? spendingHistory(db, user.id, month, data.today!.slice(0, 7)) : null,
@@ -193,6 +195,8 @@ export default async function DashboardPage({
         personal_amount: String(t.personal_amount),
         review_status: t.review_status,
       }),
+      // Kept empty when there's no name, so an edit never saves the placeholder.
+      description: t.description ?? "",
       id: t.id,
       revision: t.revision,
     })) as LedgerEntry[];
@@ -205,7 +209,8 @@ export default async function DashboardPage({
     data.reportEntries = reporting.data!.map((r) => r.entry) as LedgerEntry[];
     data.accounts = accounts.data.map(({ id, name }) => ({ id, name }));
     data.netWorth = netWorth(accounts.data.map((account) => ({ ...withVerifiedBalance(account), is_archived: !!account.is_archived })));
-    data.reviewCount = quickInbox.error || smsInbox.error ? null : (quickInbox.count ?? 0) + (smsInbox.count ?? 0);
+    // Quick look skips a source that fails to load, so the count does too.
+    data.needsLook = [pendingAll, quickInbox, smsInbox].reduce((sum, result) => sum + (result.error ? 0 : result.count ?? 0), 0);
     data.tags = tags.error || (tags.data?.length ?? 0)>500 ? [] : tags.data ?? [];
     data.tagsAvailable = !tags.error && (tags.data?.length ?? 0)<=500;
     data.todayLoaded = todayView;
@@ -243,5 +248,5 @@ export default async function DashboardPage({
     data.error =
       error instanceof Error ? error.message : "Could not load overview.";
   }
-  return <MonthlyOverview year={year} key={year ?? month} view={["overview", "transactions", "analysis", "reflection"].includes(query.view ?? "") ? query.view : "overview"} initialFilter={query.filter} month={month} data={data} />;
+  return <MonthlyOverview year={year} key={year ?? month} view={["overview", "transactions", "analysis", "reflection"].includes(query.view ?? "") ? query.view : "overview"} month={month} data={data} />;
 }

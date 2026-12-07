@@ -3,6 +3,7 @@ import { demoEntries, demoCategories, demoTags } from "@/lib/finance/demo";
 import { isReportYear } from "@/lib/finance/year-report";
 import { manilaToday, monthOnly, monthlyReport } from "@/lib/finance/core";
 import { shiftMonth } from "@/lib/finance/monthly-navigation";
+import { demoQuickLookItems } from "@/lib/finance/demo-quick-look";
 
 export default async function DemoPage({
   searchParams,
@@ -24,7 +25,7 @@ export default async function DemoPage({
   ].filter(item => item.next_date >= today).sort((a, b) => a.next_date.localeCompare(b.next_date));
   return (
     <MonthlyOverview
-      year={year} key={year ?? month} view={["overview", "transactions", "analysis", "reflection"].includes(query.view ?? "") ? query.view : "overview"} initialFilter={query.filter}
+      year={year} key={year ?? month} view={["overview", "transactions", "analysis", "reflection"].includes(query.view ?? "") ? query.view : "overview"}
       demo
       month={month}
       data={{
@@ -43,7 +44,7 @@ export default async function DemoPage({
         commitments: upcoming.map(({ id, description, amount, next_date }) => ({ id, description, amount, next_date })),
         upcoming,
         spendingHistory: [3, 2, 1].map(back => monthlyReport(demoEntries(shiftMonth(month, -back)), shiftMonth(month, -back)).spending),
-        reviewCount: 3,
+        needsLook: demoQuickLookItems(today).length,
         today,
         now: new Date().toISOString(),
         loadedAt: "Demo",

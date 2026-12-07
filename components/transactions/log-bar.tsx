@@ -8,6 +8,7 @@ import { savedWithUndo } from "@/lib/finance/undo";
 import { activeAccounts } from "@/lib/finance/accounts-client";
 import { tagEmoji } from "@/lib/finance/tag-emoji";
 import { previousDay } from "@/lib/finance/today";
+import { capitalizeTyped } from "@/lib/finance/activity";
 import { expressible, quickLogFallback, quickLogMessages, withAccount, withCategory } from "@/lib/finance/quick-log-messages";
 
 type Named = { id: string; name: string };
@@ -129,7 +130,9 @@ export function LogBar({ demo = false }: { demo?: boolean }) {
       // No time typed: a purchase logged for today gets the current Manila time, like the add form.
       const date = typeof result.date === "string" ? result.date : "";
       const time = result.time ?? (date === manilaToday() ? manilaClock() : null);
-      const parsed = expenseWriteSchema.safeParse({ ...result, time });
+      // The parser keeps the typed case; an all-lowercase name is saved with a capital first letter.
+      const description = typeof result.description === "string" ? capitalizeTyped(result.description) : result.description;
+      const parsed = expenseWriteSchema.safeParse({ ...result, time, description });
       if (!parsed.success || parsed.data.type !== "expense") {
         setPreview(null);
         setProblem({ text: value, message: quickLogFallback });
@@ -224,7 +227,11 @@ export function LogBar({ demo = false }: { demo?: boolean }) {
             readOnly={saving} aria-describedby={`${inputId}-status`}
             onFocus={loadContext}
             onChange={event => change(event.target.value)}
-            onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); clear(); } }}
+            onKeyDown={event => {
+              if (event.key === "Escape") { event.preventDefault(); clear(); }
+              // A held Enter must not save again (or save the next preview) on auto-repeat.
+              else if (event.key === "Enter" && event.repeat) event.preventDefault();
+            }}
           />
         </div>
         <span className="log-bar-keys" aria-hidden="true">{open ? "↵ save · esc clear" : shortcut}</span>

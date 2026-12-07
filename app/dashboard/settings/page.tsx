@@ -53,8 +53,8 @@ export default async function SettingsPage() {
       </section>
       <section id="connections" className="settings-group" aria-labelledby="connections-title">
         <div className="settings-group-heading"><h2 id="connections-title">Connections</h2><p>Connect a shortcut or assistant. Each connection uses its own access key.</p></div>
-        <div id="transaction-api" className="surface"><SmsWorkspace setup /></div>
-        <div id="assistant-quick-log" className="surface"><QuickLogWorkspace setup /></div>
+        <div id="transaction-api" className="surface"><SmsWorkspace /></div>
+        <div id="assistant-quick-log" className="surface"><QuickLogWorkspace /></div>
         <div id="api-keys" className="surface"><ApiKeyWorkspace /></div>
       </section>
       {user && <section id="data" className="settings-group" aria-labelledby="data-title">

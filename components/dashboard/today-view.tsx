@@ -8,6 +8,7 @@ import type { NetWorth } from "@/lib/finance/net-worth";
 import { spendingInsights } from "@/lib/finance/spending-insights";
 import { daysInMonth, dueLabel, manilaGreeting, previousDay, spendingByTag, usualPace } from "@/lib/finance/today";
 import { tagEmoji } from "@/lib/finance/tag-emoji";
+import { entryName } from "@/lib/finance/activity";
 import { wrapUpHref } from "@/components/layout/nav-items";
 
 export type Upcoming = { id: string; description: string; amount: string; next_date: string; type: string };
@@ -81,7 +82,7 @@ export function TodayView({
           {recent.length ? <ul className="app-list">{recent.map(t => <li key={t.id}>
             <button type="button" className="app-item" onClick={() => onOpen(t)}>
               <span className="app-em" aria-hidden="true">{emojiFor(t)}</span>
-              <span className="app-item-text"><b>{t.description}</b><small>{[isCurrent ? clock(t.time) : new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${t.date}T00:00:00Z`)), accountName.get(t.account_id)].filter(Boolean).join(" · ")}</small></span>
+              <span className="app-item-text"><b>{entryName(t.description)}</b><small>{[isCurrent ? clock(t.time) : new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${t.date}T00:00:00Z`)), accountName.get(t.account_id)].filter(Boolean).join(" · ")}</small></span>
               <span className={`app-amt${t.type === "income" ? " app-in" : ""}`}>{t.type === "income" ? "+" : ""}{peso(minor(t.amount))}</span>
             </button>
           </li>)}</ul> : <p className="app-empty">{isCurrent ? "Nothing logged yet today. Type it in the bar above." : "Nothing logged this month."}</p>}

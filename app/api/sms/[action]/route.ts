@@ -14,17 +14,14 @@ export async function GET(_request: Request, context: Context) {
     const db = await createClient();
     const {data:{user},error:authError} = await db.auth.getUser();
     if (authError || !user) return json({error:'Unauthorized'},401);
-    const [keys,inbox,accounts,categories,tags] = await Promise.all([
+    // Settings shows only the keys and the cards they can be tied to; purchases are checked in Quick look.
+    const [keys,accounts] = await Promise.all([
       db.rpc('manage_card_sms_credential',{p_action:'list'}),
-      db.from('card_sms_inbox').select('id,account_id,last4,merchant,amount,received_at,sms_date_label,transaction_date,date_issue,possible_duplicate,state,revision',{count:'exact'}).eq('user_id',user.id).eq('state','needs_review').order('created_at',{ascending:true}).limit(50),
       db.from('accounts').select('id,name').eq('user_id',user.id).eq('type','credit-card').eq('is_archived',false),
-      db.from('categories').select('id,name').eq('user_id',user.id).eq('type','expense').order('name'),
-      db.from('tags').select('id,name').eq('user_id',user.id).order('name').limit(501),
     ]);
-    const failed = [keys,inbox,accounts,categories,tags].find(result=>result.error);
-    if (failed) logServerError('sms.workspace',failed.error);
-    if (failed || (tags.data?.length ?? 0)>500) return unavailable();
-    return json({keys:keys.data,inbox:inbox.data,total:inbox.count,accounts:accounts.data,categories:categories.data,tags:tags.data});
+    const failed = [keys,accounts].find(result=>result.error);
+    if (failed) { logServerError('sms.workspace',failed.error); return unavailable(); }
+    return json({keys:keys.data,accounts:accounts.data});
   } catch (error) { logServerError('sms.workspace',error); return unavailable(); }
 }
 export async function POST(request: Request, context: Context) {

@@ -1,13 +1,16 @@
-import { Suspense } from 'react';
-import { PageHeading } from '@/components/layout/page-heading';
-import { ActivityTabs } from '@/components/layout/activity-tabs';
-import { SmsWorkspace } from '@/components/sms/sms-workspace';
-import { QuickLogWorkspace } from '@/components/sms/quick-log-workspace';
-export default function DemoInbox() {
-  return <div className="brand-page inbox-page space-y-6">
-    <PageHeading title="Activity" description="Synthetic preview · Nothing is sent or saved." />
-    <Suspense><ActivityTabs demo /></Suspense>
-    <div className="surface"><SmsWorkspace demo /></div>
-    <div className="surface"><QuickLogWorkspace demo /></div>
-  </div>;
+import { connection } from 'next/server';
+import { QuickLook } from '@/components/review/quick-look';
+import { demoCategories, demoTags } from '@/lib/finance/demo';
+import { demoQuickLookAccounts, demoQuickLookItems } from '@/lib/finance/demo-quick-look';
+import { manilaToday } from '@/lib/finance/core';
+
+/** Quick look with made-up items; buttons move through the cards but nothing is sent or saved. */
+export default async function DemoQuickLook() {
+  // Items are dated relative to today, so render per request rather than at build time.
+  await connection();
+  const today = manilaToday();
+  const items = demoQuickLookItems(today);
+  return <QuickLook demo items={items} total={items.length} today={today}
+    accounts={demoQuickLookAccounts} tags={demoTags} tagsAvailable
+    categories={demoCategories.map(({ id, name }) => ({ id, name, type: 'expense' }))} />;
 }

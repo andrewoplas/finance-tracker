@@ -1,44 +1,36 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { NetWorth } from "@/lib/finance/net-worth";
 import { SpendingInsights } from "./spending-insights";
 import { PlanningTabs } from "@/components/layout/planning-tabs";
-import { TransactionTools } from "@/components/transactions/transaction-tools";
 import { MonthlyLink } from "./monthly-link";
 import {PeriodPicker} from "./period-picker";
 import {activityDateLabel, activityTimeLabel} from "@/lib/finance/date-label";
 import { useRouter, useSearchParams } from "next/navigation";
-import { TransactionInspector } from "@/components/transactions/transaction-inspector";
+import { TransactionDialog } from "@/components/transactions/transaction-dialog";
 import {
   ArrowDownLeft,
   ArrowRight,
   ArrowUpRight,
   ChevronRight,
-  ChevronDown,
   CircleHelp,
   X,
 } from "lucide-react";
 import { minor, manilaToday, type LedgerEntry } from "@/lib/finance/core";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
 import { spentByCategory } from "@/lib/finance/budget";
-import { ActivityTabs } from "@/components/layout/activity-tabs";
-import { AllMonthsSearch } from "@/components/transactions/all-months-search";
 import { TodayView, type Upcoming } from "./today-view";
+import { ActivityView } from "./activity-view";
+import { entryName, newestFirst } from "@/lib/finance/activity";
 import { usePublishNeedsLookCount } from "@/components/layout/needs-look-store";
 import { wrapUpHref } from "@/components/layout/nav-items";
 
 export type OverviewData = {
   netWorth?: NetWorth;
-  /** SMS and quick-log items waiting in To review; null when unavailable. */
-  reviewCount?: number | null;
+  /** Items waiting in Quick look: pending entries in every month plus the card-text and
+   * quick-log inboxes (sources that fail to load are left out). */
+  needsLook?: number | null;
   tags?: { id: string; name: string }[];
   tagsAvailable?: boolean;
   entries: LedgerEntry[];
@@ -86,33 +78,22 @@ export function MonthlyOverview({
   data,
   demo = false,
   view: initialView = "overview",
-  initialFilter = "all",
 }: {
   month: string;
   year?: string;
   data: OverviewData;
   demo?: boolean;
   view?: string;
-  initialFilter?: string;
 }) {
-  const inspectorTitle = useRef<HTMLHeadingElement>(null);
   const router = useRouter();
   const search = useSearchParams();
   const requestedView = search.get("view") ?? initialView;
   const view = ["overview", "transactions", "analysis", "reflection"].includes(requestedView) ? requestedView : "overview";
   const [entries, setEntries] = useState(data.entries);
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [selected, setSelected] = useState<LedgerEntry | null>(null);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [notes, setNotes] = useState(data.retro ?? "");
-  const [searchText, setSearchText] = useState(() => search.get("q") ?? "");
-  const [accountFilter, setAccountFilter] = useState("");
-  const [typeFilter, setTypeFilter] = useState("");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
-  const [filter, setFilter] = useState(initialFilter);
-  useEffect(() => { setFilter(search.get("filter") ?? "all"); }, [search]);
   useEffect(() => { setEntries(data.entries); }, [data.entries]);
   useEffect(() => {
     if (!demo) return;
@@ -126,8 +107,7 @@ export function MonthlyOverview({
   }, [demo, month]);
   const reportEntries = data.reportEntries ?? entries;
   const budget = data.categories.reduce((n, c) => n + minor(c.amount), 0);
-  const pending = entries.filter((t) => t.review_status === "pending");
-  const needsLook = year || data.error ? 0 : pending.length + (data.reviewCount ?? 0);
+  const needsLook = year || data.error ? 0 : data.needsLook ?? 0;
   usePublishNeedsLookCount(needsLook);
   const today = data.today ?? manilaToday();
   const isToday = view === "overview" && !year;
@@ -164,22 +144,9 @@ export function MonthlyOverview({
     }
   }
   const transactionCategories = data.transactionCategories ?? data.categories;
-  const accountNames = new Map(data.accounts.map(a => [a.id, a.name]));
-  const categoryNames = new Map(transactionCategories.map(c => [c.id, c.name]));
-  const searchNeedle = searchText.trim().toLowerCase();
-  const visible = entries.filter(t =>
-    (!searchNeedle || `${t.description} ${t.amount} ${accountNames.get(t.account_id) ?? ""} ${categoryNames.get(t.category_id ?? "") ?? ""}`.toLowerCase().includes(searchNeedle)) &&
-    (!accountFilter || t.account_id === accountFilter) && (!typeFilter || t.type === typeFilter) &&
-    (!dateFrom || t.date >= dateFrom) && (!dateTo || t.date <= dateTo) &&
-    (filter === "all" || (filter === "pending" ? t.review_status === "pending" : filter.startsWith("tag:") ? (t.tag_ids ?? []).includes(filter.slice(4)) : t.category_id === filter))
-  ).sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? "").localeCompare(a.time ?? "") || a.id.localeCompare(b.id));
-  const filteredTotals = visible.reduce((totals, t) => {
-    if (t.type === 'income') totals.income += minor(t.amount);
-    if (t.type === 'expense') totals.expense += minor(t.amount);
-    return totals;
-  }, { income: 0, expense: 0 });
-
-  const shown = view === "overview" ? visible.slice(0, 5) : visible;
+  // The year view lists its five latest entries; Activity has its own list.
+  const shown = [...entries].sort(newestFirst).slice(0, 5);
+  const afterChange = () => { if (!demo) router.refresh(); };
   const days = [...new Set(shown.map(t => t.date))];
   const route = (nextView: string, nextFilter = "all") => `${base}?month=${month}&view=${nextView}&filter=${nextFilter}`;
   return (
@@ -194,7 +161,7 @@ export function MonthlyOverview({
           </Link>
         </div>
       )}
-      {!(isToday && !data.error) && <header className="overview-header">
+      {!((isToday || view === "transactions") && !data.error) && <header className="overview-header">
         <h1>{view === "transactions" ? "Activity" : view === "analysis" ? "Budget" : view === "reflection" ? "Month wrap-up" : isToday ? "Today" : "Your year"}</h1>
         <div className="overview-controls">
           {view === "transactions" && <Link className="app-pill-link" href={wrapUpHref(month, demo)}>Month wrap-up →</Link>}
@@ -202,8 +169,6 @@ export function MonthlyOverview({
         </div>
       </header>}
       {view === "analysis" && <PlanningTabs demo={demo} />}
-      {view === "transactions" && <ActivityTabs demo={demo} />}
-      {view === "transactions" && !demo && <TransactionTools entries={entries} accounts={data.accounts} categories={transactionCategories} />}
       {notice && (
         <div role="status" className="notice">
           {notice}
@@ -341,47 +306,19 @@ export function MonthlyOverview({
 
             </section>
           </div>}
-          {(view === "transactions" || (view === "overview" && year)) && <section className="surface activity-panel" id="activity">
+          {view === "transactions" && <ActivityView
+            month={month} today={today} entries={entries} setEntries={setEntries}
+            tags={data.tags ?? []} tagsAvailable={data.tagsAvailable ?? demo} accounts={data.accounts}
+            categories={transactionCategories} demo={demo} needsLook={needsLook}
+            onNotice={setNotice} onChanged={afterChange}
+          />}
+          {view === "overview" && year && <section className="surface activity-panel" id="activity">
             <div className="section-heading">
               <div>
-                <h2>{view === "overview" ? "Latest" : filter === "pending" ? "Needs a quick look" : "Transactions"}</h2>
+                <h2>Latest</h2>
               </div>
-              {view === "overview" ? <MonthlyLink loadedMonth={month} href={route("transactions")}>See all <ChevronRight size={14}/></MonthlyLink> : null}
+              <MonthlyLink loadedMonth={month} href={route("transactions")}>See all <ChevronRight size={14}/></MonthlyLink>
             </div>
-            {view === "transactions" && <div className={`transaction-filters ${filtersOpen ? "filters-open" : ""}`}>
-              <div className="transaction-filter-grid">
-                <label className="transaction-filter-search">Search
-                  <input type="search" placeholder="Description, amount, account…" value={searchText} onChange={e=>setSearchText(e.target.value)} />
-                </label>
-                <button type="button" className="transaction-filter-toggle" aria-expanded={filtersOpen} aria-controls="transaction-filter-account transaction-filter-type transaction-filter-activity transaction-filter-dates" onClick={()=>setFiltersOpen(open=>!open)}>{filtersOpen ? "Hide filters" : "Filters"}{[accountFilter,typeFilter,dateFrom,dateTo,filter !== "all" ? filter : ""].filter(Boolean).length > 0 && <span>{[accountFilter,typeFilter,dateFrom,dateTo,filter !== "all" ? filter : ""].filter(Boolean).length} active</span>}<ChevronDown size={16} aria-hidden="true" /></button>
-                <label id="transaction-filter-account" className="transaction-filter-secondary">Account<select value={accountFilter} onChange={e=>setAccountFilter(e.target.value)}><option value="">All accounts</option>{data.accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
-                <label id="transaction-filter-type" className="transaction-filter-secondary">Type<select value={typeFilter} onChange={e=>setTypeFilter(e.target.value)}><option value="">All types</option><option value="expense">Expenses</option><option value="income">Income</option><option value="transfer">Transfers</option></select></label>
-                <label id="transaction-filter-activity" className="transaction-filter-secondary">Activity<select
-                aria-label="Filter activity"
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-              >
-                <option value="all">All activity</option>
-                <option value="pending">Needs a quick look</option>
-                {(data.tags ?? []).map(tag => <option key={tag.id} value={`tag:${tag.id}`}>Tag · {tag.name}</option>)}
-                {transactionCategories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select></label>
-              </div>
-              <div id="transaction-filter-dates" className="transaction-filter-dates">
-                <label>From<input type="date" aria-label="From date" max={dateTo || undefined} value={dateFrom} onChange={e=>setDateFrom(e.target.value)} /></label>
-                <label>To<input type="date" aria-label="To date" min={dateFrom || undefined} value={dateTo} onChange={e=>setDateTo(e.target.value)} /></label>
-                <button type="button" className="text-button" disabled={!searchText && !accountFilter && !typeFilter && !dateFrom && !dateTo && filter === "all"} onClick={()=>{setSearchText("");setAccountFilter("");setTypeFilter("");setDateFrom("");setDateTo("");setFilter("all");}}>Clear filters</button>
-              </div>
-              {!demo && <AllMonthsSearch query={searchText} accounts={accountNames} />}
-              <div className="transaction-filter-summary" aria-live="polite">
-                <span>{visible.length} {visible.length === 1 ? "transaction" : "transactions"}</span>
-                <dl><div><dt>Income</dt><dd>{money(filteredTotals.income)}</dd></div><div><dt>Expenses</dt><dd>{money(filteredTotals.expense)}</dd></div><div><dt>Net</dt><dd>{money(filteredTotals.income - filteredTotals.expense)}</dd></div></dl>
-              </div>
-            </div>}
             {days.map(date => <div className="transaction-day" key={date}><h3>{activityDateLabel(date)}</h3><div className="transaction-group">{shown.filter(t => t.date === date).map(t => (
                 <button
                   className="activity-row"
@@ -398,7 +335,7 @@ export function MonthlyOverview({
                     )}
                   </span>
                   <span className="activity-title">
-                    <b>{t.description}</b>
+                    <b>{entryName(t.description)}</b>
                     {!!t.tag_ids?.length && <span className="transaction-tags">{t.tag_ids.map(id => <span key={id}>#{data.tags?.find(tag=>tag.id===id)?.name ?? "Tag"}</span>)}</span>}
                     <small>
                       {transactionCategories.find(c=>c.id===t.category_id)?.name ?? (t.type==="transfer"?"Transfer":"Uncategorized")} · {data.accounts.find((a) => a.id === t.account_id)?.name ??
@@ -451,42 +388,26 @@ export function MonthlyOverview({
           </footer>}
         </>
       )}
-      <Dialog
-        open={!!selected}
-        onOpenChange={(open) => !open && setSelected(null)}
-      >
-        <DialogContent className="inspection workflow-dialog transaction-dialog" onOpenAutoFocus={event => { event.preventDefault(); inspectorTitle.current?.focus(); }}>
-          <DialogHeader className="transaction-dialog-header">
-            <DialogTitle ref={inspectorTitle} tabIndex={-1}>Transaction details</DialogTitle>
-            <DialogDescription>Change anything that’s off, then save.</DialogDescription>
-          </DialogHeader>
-          {selected && (
-            <TransactionInspector
-              key={selected.id}
-              entry={selected}
-              onCancel={() => setSelected(null)}
-              categories={transactionCategories}
-              tags={data.tags ?? []}
-              tagsAvailable={data.tagsAvailable ?? demo}
-              demo={demo}
-              onSaved={(updated) => {
-                setEntries((items) =>
-                  updated
-                    ? items.map((t) => (t.id === updated.id ? updated : t))
-                    : items.filter((t) => t.id !== selected.id),
-                );
-                setSelected(null);
-                setNotice(
-                  demo
-                    ? "Updated in this demo view only."
-                    : "Changes saved.",
-                );
-                if (!demo) router.refresh();
-              }}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      {view !== "transactions" && <TransactionDialog
+        entry={selected}
+        onClose={() => setSelected(null)}
+        categories={transactionCategories}
+        accounts={data.accounts}
+        tags={data.tags ?? []}
+        tagsAvailable={data.tagsAvailable ?? demo}
+        demo={demo}
+        onSaved={(updated) => {
+          const id = selected?.id;
+          setEntries((items) =>
+            updated
+              ? items.map((t) => (t.id === updated.id ? updated : t))
+              : items.filter((t) => t.id !== id),
+          );
+          setSelected(null);
+          setNotice(demo ? "Updated in this demo view only." : "Changes saved.");
+          afterChange();
+        }}
+      />}
     </div>
   );
 }

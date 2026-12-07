@@ -1,17 +1,25 @@
-import { Suspense } from 'react';
-import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
-import { PageHeading } from '@/components/layout/page-heading';
-import { ActivityTabs } from '@/components/layout/activity-tabs';
-import { SmsWorkspace } from '@/components/sms/sms-workspace';
-import { QuickLogWorkspace } from '@/components/sms/quick-log-workspace';
+import { redirect } from 'next/navigation';
+import { createClient } from '@/lib/supabase/server';
+import { manilaToday } from '@/lib/finance/core';
+import { loadQuickLook, type QuickLookData } from '@/lib/finance/quick-look-server';
+import { QuickLook } from '@/components/review/quick-look';
 
-export default function ToReviewPage() {
-  return <div className="brand-page inbox-page space-y-6">
-    <PageHeading title="Activity" description="One place for anything waiting on you before it counts toward spending." />
-    <Suspense><ActivityTabs /></Suspense>
-    <Link className="review-link surface" href="/dashboard?view=transactions&filter=pending"><span>Transactions that need a quick look</span><ChevronRight size={16} aria-hidden="true" /></Link>
-    <div className="surface"><SmsWorkspace /></div>
-    <div className="surface"><QuickLogWorkspace /></div>
-  </div>;
+/** Quick look: one thing to check at a time (entries marked "needs a look", card texts
+ * and possible quick-log repeats). Connection setup lives in Settings → Connections. */
+export default async function QuickLookPage() {
+  const db = await createClient();
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) redirect('/login');
+  let data: QuickLookData | null = null, problem = '';
+  try {
+    data = await loadQuickLook(db, user.id);
+  } catch (error) {
+    problem = error instanceof Error ? error.message : 'Please try again in a moment.';
+  }
+  if (!data) return <section className="ql ql-card ql-end" role="alert">
+    <h1>Quick look couldn’t load</h1>
+    <p>{problem}</p>
+    <div className="ql-actions"><a className="ql-btn ql-btn-lime" href="/dashboard/inbox">Try again</a></div>
+  </section>;
+  return <QuickLook {...data} today={manilaToday()} />;
 }

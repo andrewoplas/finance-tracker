@@ -1367,7 +1367,7 @@ a.all-months-hit:hover { background:var(--app-hover); }
 .txe-disclosure>summary { display:flex; align-items:center; gap:12px; min-height:44px; padding:0 14px; list-style:none; cursor:pointer; }
 .txe-disclosure>summary::-webkit-details-marker { display:none; }
 .txe-disclosure>summary .txe-value { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.txe-disclosure[open]>summary svg { transform:rotate(180deg); }
+.txe-disclosure[open]>summary .txe-label svg { transform:rotate(180deg); }
 .txe-disclosure .tag-options { padding:2px 12px 12px; }
 .txe-placeholder { color:var(--app-faint); }
 .txe-static { margin:0; }

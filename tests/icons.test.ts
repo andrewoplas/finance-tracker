@@ -65,3 +65,9 @@ test("no emoji in app, component or lib source (ts, tsx, css)", () => {
   }
   assert.deepEqual(offenders, []);
 });
+
+test('disclosure styles rotate only the arrow, never every icon in the header', () => {
+  const css = readFileSync('app/globals.css', 'utf8');
+  // A bare `summary svg` rule also flips content icons (an open Tags row showed an upside-down tag icon).
+  assert.doesNotMatch(css, /\.txe-disclosure\[open\]>summary svg\s*\{/);
+});

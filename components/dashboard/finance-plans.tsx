@@ -1,6 +1,5 @@
 "use client";
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, CalendarDays, ChevronDown, CreditCard, History, Plus } from "lucide-react";
 import Link from "next/link";
 import {
   Dialog,
@@ -18,6 +17,7 @@ import {
 import { commitOperation } from "@/lib/finance/client";
 import { installments, manilaToday, minor } from "@/lib/finance/core";
 import type { Operation } from "@/lib/finance/contracts";
+import { Icon } from "@/components/ui/icon";
 const currency = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
 const money = (v: string | number) => currency.format(Number(v));
 type Mode =
@@ -196,7 +196,7 @@ export function FinancePlans({ demo = false, children }: { demo?: boolean; child
           </p>
         </div>
         <Link className="text-button" href={demo ? "/demo/bills" : "/dashboard/recurring"}>
-          <ArrowLeft size={15} aria-hidden="true" /> Bills
+          <Icon name="ArrowLeft" size={16} /> Bills
         </Link>
       </header>
       {demo && (
@@ -224,7 +224,7 @@ export function FinancePlans({ demo = false, children }: { demo?: boolean; child
         <>
           <div className="plans-summary" aria-label="Plans at a glance">
             <a href="#installments" className="plans-stat">
-              <span><CreditCard size={18} aria-hidden="true" /> Left to pay</span>
+              <span><Icon name="CreditCard" size={18} /> Left to pay</span>
               <strong>{money(overview.remaining)}</strong>
               <small>{overview.active} active installment {overview.active === 1 ? "plan" : "plans"}</small>
             </a>
@@ -232,12 +232,12 @@ export function FinancePlans({ demo = false, children }: { demo?: boolean; child
           <div className={`plans-primary${data.installment_plans.length ? " has-items" : ""}`}>
           <section className="surface workflow-section" id="installments" aria-labelledby="installments-heading">
             <div className="section-heading plans-section-heading">
-              <div className="plans-section-title"><CreditCard size={20} aria-hidden="true" /><h2 id="installments-heading">Installments</h2></div>
+              <div className="plans-section-title"><Icon name="CreditCard" size={20} /><h2 id="installments-heading">Installments</h2></div>
               <button
                 className="solid-button"
                 onClick={() => open({ kind: "installments" })}
               >
-                <Plus size={16} aria-hidden="true" /> New plan
+                <Icon name="Plus" size={16} /> New plan
               </button>
             </div>
             <p className="muted">
@@ -245,7 +245,7 @@ export function FinancePlans({ demo = false, children }: { demo?: boolean; child
             </p>
             {!data.installment_plans.length && (
               <div className="plans-empty">
-                <span className="plans-empty-icon"><CalendarDays size={24} aria-hidden="true" /></span>
+                <span className="plans-empty-icon"><Icon name="Calendar" size={24} /></span>
                 <h3>Make room for bigger purchases</h3>
                 <p>Choose a card expense from your activity to track each installment and its due date.</p>
                 <button className="text-button" onClick={() => open({ kind: "installments" })}>Plan your first purchase →</button>
@@ -352,7 +352,7 @@ export function FinancePlans({ demo = false, children }: { demo?: boolean; child
       {data && (
         <>
           <details className="surface workflow-section plans-disclosure">
-            <summary><span className="plans-section-title"><History size={20} aria-hidden="true" /><span><h2>Settlement history</h2><small>{data.installment_payments.length} recorded payments</small></span></span><ChevronDown size={18} aria-hidden="true" /></summary>
+            <summary><span className="plans-section-title"><Icon name="History" size={20} /><span><h2>Settlement history</h2><small>{data.installment_payments.length} recorded payments</small></span></span><Icon name="ChevronDown" size={18} /></summary>
             <p className="muted">
               Correct a mistaken payment here. Reversing restores
               the outstanding amount and reverses its ledger movement together.

@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronDown, KeyRound, ShieldCheck } from 'lucide-react';
 import { SettingsHeading } from '@/components/settings/settings-heading';
+import { Icon } from '@/components/ui/icon';
 type Scope = 'read' | 'write';
 type Key = { id: string; label: string; scope: Scope; expires_at: string; revoked_at: string | null; last_used_at: string | null };
 const scopeLabel = (scope: Scope) => (scope === 'write' ? 'Read and write' : 'Read only');
@@ -43,8 +43,8 @@ export function ApiKeyWorkspace() {
     <p className="muted">A key works for remote MCP (Grok) at <code>/api/mcp/remote</code>, the REST API at <code>/api/v1/app</code> (<a className="text-button" href="/finance-api.json">OpenAPI schema</a>) and the expense GPT Actions at <code>/api/v1/chatgpt</code>. Use read and write access to record income or expenses through MCP or REST.</p>
     {loadError && <div role="alert" className="notice">{loadError}<button type="button" className="text-button" onClick={load}>Retry</button></div>}
     {!keys && !loadError && <p role="status">Loading…</p>}
-    {keys && keys.length > 0 && <div className="settings-key-list"><h3><ShieldCheck size={16} aria-hidden="true" />API keys</h3><ul className="sms-keys">{keys.map(key => <li key={key.id}><div><strong>{key.label}</strong><span className="muted">{key.revoked_at ? 'Revoked' : `${scopeLabel(key.scope)} · expires ${key.expires_at.slice(0, 10)}${key.last_used_at ? ` · last used ${key.last_used_at.slice(0, 10)}` : ''}`}</span></div>{!key.revoked_at && <button type="button" className="text-button" disabled={busy} onClick={() => revoke(key.id)}>Revoke</button>}</li>)}</ul></div>}
-    <details className="inspector-section settings-disclosure"><summary><span className="settings-disclosure-label"><KeyRound size={17} aria-hidden="true" /><span>Create an API key<small>Read only, or read and write</small></span></span><ChevronDown size={18} aria-hidden="true" /></summary><form className="workflow-form sms-key-form" onSubmit={create}>
+    {keys && keys.length > 0 && <div className="settings-key-list"><h3><Icon name="ShieldCheck" size={16} />API keys</h3><ul className="sms-keys">{keys.map(key => <li key={key.id}><div><strong>{key.label}</strong><span className="muted">{key.revoked_at ? 'Revoked' : `${scopeLabel(key.scope)} · expires ${key.expires_at.slice(0, 10)}${key.last_used_at ? ` · last used ${key.last_used_at.slice(0, 10)}` : ''}`}</span></div>{!key.revoked_at && <button type="button" className="text-button" disabled={busy} onClick={() => revoke(key.id)}>Revoke</button>}</li>)}</ul></div>}
+    <details className="inspector-section settings-disclosure"><summary><span className="settings-disclosure-label"><Icon name="Lock" size={18} /><span>Create an API key<small>Read only, or read and write</small></span></span><Icon name="ChevronDown" size={18} /></summary><form className="workflow-form sms-key-form" onSubmit={create}>
       <p className="muted">A read key can see your accounts, transactions, reports and audit history, and preview changes. A write key can also commit any finance operation, including recording expenses: create, amend, reverse or undo entries, imports and settlements. Anyone holding a write key can change your ledger. Keys expire after 90 days.</p>
       <label className="workflow-field">Key label<input required maxLength={60} value={label} onChange={event => setLabel(event.target.value)} placeholder="Grok"/></label>
       <label className="workflow-field">Access<select value={scope} onChange={event => setScope(event.target.value as Scope)}><option value="read">Read only</option><option value="write">Read and write</option></select></label>

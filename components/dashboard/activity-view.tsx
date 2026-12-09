@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { X } from "lucide-react";
 import { minor, type LedgerEntry } from "@/lib/finance/core";
 import { dayTotal, entryName, groupByDay, monthSummary, tagsBySpend, untagged } from "@/lib/finance/activity";
-import { tagEmoji } from "@/lib/finance/tag-emoji";
+import { Icon } from "@/components/ui/icon";
+import { INCOME_ICON, TRANSFER_ICON, UNTAGGED_ICON, tagIcon } from "@/lib/finance/tag-icon";
 import { wrapUpHref } from "@/components/layout/nav-items";
 import { TransactionInspector } from "@/components/transactions/transaction-inspector";
 import { TransactionDialog } from "@/components/transactions/transaction-dialog";
@@ -122,11 +122,11 @@ export function ActivityView({
 
   const chip = (value: string, label: React.ReactNode, key = value) =>
     <button type="button" key={key} className="act-chip" aria-pressed={filter === value} onClick={() => choose(filter === value && value !== "all" ? "all" : value)}>{label}</button>;
-  const emojiFor = (t: LedgerEntry) => {
-    if (t.type === "transfer") return "🔁";
+  const iconFor = (t: LedgerEntry) => {
+    if (t.type === "transfer") return TRANSFER_ICON;
     const first = (t.tag_ids ?? []).map(id => tagName.get(id)).find(Boolean);
-    // Untagged income looks like Today (💼); only untagged spending gets the ❓.
-    return first ? tagEmoji(first) : t.type === "income" ? "💼" : "❓";
+    // Untagged income looks like Today (income icon); only untagged spending gets the question mark.
+    return first ? tagIcon(first) : t.type === "income" ? INCOME_ICON : UNTAGGED_ICON;
   };
 
   return <div className="act">
@@ -140,7 +140,7 @@ export function ActivityView({
       </div>
       <div className="act-controls">
         <PeriodPicker month={month} />
-        <button type="button" className="app-pill-link" onClick={searchAllMonths}>Search all months <span aria-hidden="true">🔍</span></button>
+        <button type="button" className="app-pill-link" onClick={searchAllMonths}>Search all months<Icon name="Search" size={16} className="ml-1.5" /></button>
         <Link className="app-pill-link" href={wrapUpHref(month, demo)}>Month wrap-up →</Link>
       </div>
     </header>
@@ -148,11 +148,11 @@ export function ActivityView({
     <div className="act-filters">
       <div className="act-chips" role="group" aria-label="Show">
         {chip("all", "All")}
-        {chipTags.map(tag => chip(`tag:${tag.id}`, <><span aria-hidden="true">{tagEmoji(tag.name)}</span>{tag.name}</>))}
-        {hasUntagged && chip("untagged", <><span aria-hidden="true">❓</span>No tag</>)}
-        {pendingCount > 0 && chip("pending", <><span aria-hidden="true">👀</span>Needs a look</>)}
+        {chipTags.map(tag => chip(`tag:${tag.id}`, <><Icon name={tagIcon(tag.name)} size={16} />{tag.name}</>))}
+        {hasUntagged && chip("untagged", <><Icon name={UNTAGGED_ICON} size={16} />No tag</>)}
+        {pendingCount > 0 && chip("pending", <><Icon name="Eye" size={16} />Needs a look</>)}
         {categoryFilter && <button type="button" className="act-chip" aria-pressed="true" onClick={() => choose("all")}>
-          Category: {categoryName.get(categoryFilter) ?? "Unknown"}<X size={13} aria-hidden="true" /><span className="sr-only">, remove filter</span>
+          Category: {categoryName.get(categoryFilter) ?? "Unknown"}<Icon name="X" size={14} /><span className="sr-only">, remove filter</span>
         </button>}
         <button type="button" className="act-chip act-chip-more" aria-expanded={moreOpen} aria-controls="act-more" onClick={() => setMoreOpen(value => !value)}>
           More{hiddenActive > 0 && <span className="act-chip-count">{hiddenActive}<span className="sr-only"> active</span></span>} <span aria-hidden="true">▾</span>
@@ -164,7 +164,7 @@ export function ActivityView({
     </div>
     {moreOpen && <div id="act-more" className="act-more">
       {moreTags.length > 0 && <div className="act-chips" role="group" aria-label="More tags">
-        {moreTags.map(tag => chip(`tag:${tag.id}`, <><span aria-hidden="true">{tagEmoji(tag.name)}</span>{tag.name}</>))}
+        {moreTags.map(tag => chip(`tag:${tag.id}`, <><Icon name={tagIcon(tag.name)} size={16} />{tag.name}</>))}
       </div>}
       <div className="act-more-fields">
         <label>Account<select value={accountFilter} onChange={event => setAccountFilter(event.target.value)}>
@@ -191,7 +191,7 @@ export function ActivityView({
             <ul className="act-rows">{day.entries.map(t => <li key={t.id}>
               <button type="button" className="act-row" aria-current={selectedId === t.id && panelOpen ? "true" : undefined}
                 onClick={event => open(t, event.currentTarget)}>
-                <span className="app-em" aria-hidden="true">{emojiFor(t)}</span>
+                <Icon className="app-em" name={iconFor(t)} />
                 <span className="act-row-text">
                   <b>{entryName(t.description)}</b>
                   <small>
@@ -216,7 +216,7 @@ export function ActivityView({
         onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); close(); } }}>
         <div className="act-panel-head">
           <h2 id="act-panel-title" ref={panelTitle} tabIndex={-1}>{entryName(selected.description)}</h2>
-          <button type="button" className="act-panel-close" aria-label="Close details" onClick={close}><X size={18} aria-hidden="true" /></button>
+          <button type="button" className="act-panel-close" aria-label="Close details" onClick={close}><Icon name="X" size={18} /></button>
         </div>
         <TransactionInspector
           key={`${selected.id}-${selected.revision}`}

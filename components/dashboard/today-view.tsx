@@ -7,7 +7,8 @@ import { minor, type LedgerEntry } from "@/lib/finance/core";
 import type { NetWorth } from "@/lib/finance/net-worth";
 import { spendingInsights } from "@/lib/finance/spending-insights";
 import { daysInMonth, dueLabel, manilaGreeting, previousDay, spendingByTag, usualPace } from "@/lib/finance/today";
-import { tagEmoji } from "@/lib/finance/tag-emoji";
+import { Icon } from "@/components/ui/icon";
+import { BILL_ICON, INCOME_ICON, UNTAGGED_ICON, tagIcon } from "@/lib/finance/tag-icon";
 import { budgetSummary, dailyAllowance, type BudgetLine, type TagLimit } from "@/lib/finance/budget";
 import { entryName } from "@/lib/finance/activity";
 import { wrapUpHref } from "@/components/layout/nav-items";
@@ -62,10 +63,10 @@ export function TodayView({
   const recent = isCurrent ? todays : [...entries].filter(t => t.type !== "transfer").sort(byTime).slice(0, 3);
   const topTags = spendingByTag(reportEntries, month, tags);
   const activityHref = `${base}?month=${month}&view=transactions`;
-  const emojiFor = (t: LedgerEntry) => t.type === "income" ? "💼" : tagEmoji((t.tag_ids ?? []).map(id => tagName.get(id)).find(Boolean) ?? categoryName.get(t.category_id ?? "") ?? t.description);
+  const iconFor = (t: LedgerEntry) => t.type === "income" ? INCOME_ICON : tagIcon((t.tag_ids ?? []).map(id => tagName.get(id)).find(Boolean) ?? categoryName.get(t.category_id ?? "") ?? t.description);
   const paceLine = pace && (Math.abs(pace.difference) < 100
     ? isCurrent ? `That’s right on your usual pace by day ${pace.day}.` : "That’s about your usual month."
-    : isCurrent ? `That’s ${wholePeso(Math.abs(pace.difference))} ${pace.difference < 0 ? "under" : "over"} your usual pace by day ${pace.day}${pace.difference < 0 ? " 👍" : "."}`
+    : isCurrent ? `That’s ${wholePeso(Math.abs(pace.difference))} ${pace.difference < 0 ? "under" : "over"} your usual pace by day ${pace.day}.`
       : `That’s ${wholePeso(Math.abs(pace.difference))} ${pace.difference < 0 ? "under" : "over"} your usual month.`);
   const worth = netWorth?.status === "ready" ? `Net worth: ${peso(netWorth.total)}` : null;
   const budget = budgetSummary(reportEntries, month, budgets, tags);
@@ -108,7 +109,7 @@ export function TodayView({
           </div>
           {recent.length ? <ul className="app-list">{recent.map(t => <li key={t.id}>
             <button type="button" className="app-item" onClick={() => onOpen(t)}>
-              <span className="app-em" aria-hidden="true">{emojiFor(t)}</span>
+              <Icon className="app-em" name={iconFor(t)} />
               <span className="app-item-text"><b>{entryName(t.description)}</b><small>{[isCurrent ? clock(t.time) : new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${t.date}T00:00:00Z`)), accountName.get(t.account_id)].filter(Boolean).join(" · ")}</small></span>
               <span className={`app-amt${t.type === "income" ? " app-in" : ""}`}>{t.type === "income" ? "+" : ""}{peso(minor(t.amount))}</span>
             </button>
@@ -126,7 +127,7 @@ export function TodayView({
           </div>
           <ul className="today-budgets">{topBudgets.map(line => <li key={line.tagId} className={`bud-${line.state}`}>
             <div className="app-row">
-              <span><span aria-hidden="true">{tagEmoji(line.name)}</span> {line.name}</span>
+              <span><Icon name={tagIcon(line.name)} size={16} /> {line.name}</span>
               <span className="app-amt today-budget-words">{budgetWords(line)}</span>
             </div>
             <span className="bud-track" aria-hidden="true"><i style={{ width: `${Math.min(100, line.percent * 100)}%` }} /></span>
@@ -138,8 +139,8 @@ export function TodayView({
           </div>
           {topTags.length ? <ul className="tag-spend">{topTags.map(row => <li key={row.id ?? "none"}>
             <div className="app-row">
-              {row.id ? <MonthlyLink loadedMonth={month} href={`${activityHref}&filter=tag:${row.id}`}><span aria-hidden="true">{tagEmoji(row.name)}</span> {row.name}</MonthlyLink>
-                : <span><span aria-hidden="true">🏷️</span> {row.name}</span>}
+              {row.id ? <MonthlyLink loadedMonth={month} href={`${activityHref}&filter=tag:${row.id}`}><Icon name={tagIcon(row.name)} size={16} /> {row.name}</MonthlyLink>
+                : <span><Icon name={UNTAGGED_ICON} size={16} /> {row.name}</span>}
               <span className="app-amt">{peso(row.amount)}</span>
             </div>
             <div className="app-track" aria-hidden="true"><i style={{ width: `${spent ? Math.max(2, Math.min(100, (row.amount / spent) * 100)) : 0}%` }} /></div>
@@ -162,7 +163,7 @@ export function TodayView({
             <Link className="app-card-link" href={demo ? `/demo/bills?month=${month}` : `/dashboard/recurring?month=${month}`}>All bills →</Link>
           </div>
           {upcoming.length ? <ul className="app-list">{upcoming.slice(0, 3).map(item => <li key={item.id} className="app-item">
-            <span className="app-em" aria-hidden="true">{item.type === "income" ? "💼" : item.kind === "installment" ? "💳" : tagEmoji(item.description, "📅")}</span>
+            <Icon className="app-em" name={item.type === "income" ? INCOME_ICON : item.kind === "installment" ? "CreditCard" : tagIcon(item.description, BILL_ICON)} />
             <span className="app-item-text"><b>{item.description}</b><small>{dueLabel(today, item.next_date)}{item.kind === "installment" ? " · due on your card" : item.type === "income" ? "" : " · logs itself"}</small></span>
             <span className={`app-amt${item.type === "income" ? " app-in" : ""}`}>{item.type === "income" ? "+" : ""}{peso(minor(item.amount))}</span>
           </li>)}</ul> : <p className="app-empty">Nothing scheduled. Add your regular bills and paydays to see them here.</p>}

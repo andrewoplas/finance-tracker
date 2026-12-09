@@ -22,7 +22,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
-import { Plus, Trash2 } from 'lucide-react'
+import { Icon } from '@/components/ui/icon'
+import { tagIcon } from '@/lib/finance/tag-icon'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { Category, CategoryType } from '@/types/database'
@@ -37,7 +38,6 @@ export function CategoryManager({ categories }: CategoryManagerProps) {
   const [loading, setLoading] = useState(false)
   const [name, setName] = useState('')
   const [type, setType] = useState<CategoryType>('expense')
-  const [icon, setIcon] = useState('💰')
 
   const router = useRouter()
 
@@ -48,7 +48,7 @@ export function CategoryManager({ categories }: CategoryManagerProps) {
     e.preventDefault()
     setLoading(true)
 
-    const error = await saveRecord({ op: 'category.create', name, type, icon })
+    const error = await saveRecord({ op: 'category.create', name, type })
 
     if (error) {
       toast.error(error)
@@ -59,7 +59,6 @@ export function CategoryManager({ categories }: CategoryManagerProps) {
     toast.success('Category added!')
     setOpen(false)
     setName('')
-    setIcon('💰')
     setLoading(false)
     router.refresh()
   }
@@ -90,14 +89,14 @@ export function CategoryManager({ categories }: CategoryManagerProps) {
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button size="sm">
-                <Plus className="h-4 w-4" />
+                <Icon name="Plus" size={16} />
                 Add
               </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Add category</DialogTitle>
-                <DialogDescription>Choose a name, type, and icon for this category.</DialogDescription>
+                <DialogDescription>Choose a name and type for this category.</DialogDescription>
               </DialogHeader>
               <form onSubmit={handleAdd} className="space-y-4">
                 <div className="space-y-2">
@@ -111,17 +110,6 @@ export function CategoryManager({ categories }: CategoryManagerProps) {
                       <SelectItem value="income">Income</SelectItem>
                     </SelectContent>
                   </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="icon">Icon (emoji)</Label>
-                  <Input
-                    id="icon"
-                    value={icon}
-                    onChange={(e) => setIcon(e.target.value)}
-                    placeholder="💰"
-                    maxLength={4}
-                  />
                 </div>
 
                 <div className="space-y-2">
@@ -153,13 +141,13 @@ export function CategoryManager({ categories }: CategoryManagerProps) {
                 variant="secondary"
                 className="flex items-center gap-1 pr-1"
               >
-                {category.icon} {category.name}
+                <Icon name={tagIcon(category.name)} size={14} /> {category.name}
                 <button
                   aria-label={`Delete ${category.name}`}
                   onClick={() => handleDelete(category)}
                   className="category-delete hover:text-destructive"
                 >
-                  <Trash2 className="h-3 w-3" />
+                  <Icon name="Trash2" size={14} />
                 </button>
               </Badge>
             ))}
@@ -178,13 +166,13 @@ export function CategoryManager({ categories }: CategoryManagerProps) {
                 variant="secondary"
                 className="flex items-center gap-1 pr-1"
               >
-                {category.icon} {category.name}
+                <Icon name={tagIcon(category.name)} size={14} /> {category.name}
                 <button
                   aria-label={`Delete ${category.name}`}
                   onClick={() => handleDelete(category)}
                   className="category-delete hover:text-destructive"
                 >
-                  <Trash2 className="h-3 w-3" />
+                  <Icon name="Trash2" size={14} />
                 </button>
               </Badge>
             ))}

@@ -6,7 +6,8 @@ import { commitOperation } from "@/lib/finance/client";
 import { expenseWriteSchema, manilaToday, minor, type Entry } from "@/lib/finance/core";
 import { savedWithUndo } from "@/lib/finance/undo";
 import { activeAccounts } from "@/lib/finance/accounts-client";
-import { tagEmoji } from "@/lib/finance/tag-emoji";
+import { Icon } from "@/components/ui/icon";
+import { tagIcon } from "@/lib/finance/tag-icon";
 import { previousDay } from "@/lib/finance/today";
 import { capitalizeTyped } from "@/lib/finance/activity";
 import { expressible, quickLogFallback, quickLogMessages, withAccount, withCategory } from "@/lib/finance/quick-log-messages";
@@ -246,14 +247,14 @@ export function LogBar({ demo = false }: { demo?: boolean }) {
             ? <div className="log-chips" role="group" aria-label={currentProblem.pick === "account" ? "Pick an account" : "Pick a category"}>
               {choices.map(item => <button type="button" key={item.id} className="log-chip log-chip-line"
                 onClick={() => { const next = currentProblem.pick === "account" ? withAccount(text, item.name) : withCategory(text, item.name); if (next) choose(next); }}>
-                {currentProblem.pick === "category" && <span aria-hidden="true">{tagEmoji(item.name)}</span>}{item.name}
+                {currentProblem.pick === "category" && <Icon name={tagIcon(item.name)} size={16} />}{item.name}
               </button>)}
             </div>
             : !context && <p className="log-hint">{currentProblem.pick === "account" ? "Add the account name at the end, e.g. “lunch 250 Cash”." : "Add it like category:\"Food & Dining\"."}</p>)}
           {currentProblem.pick && someHidden && <p className="log-hint">Not listed? Use the form for this one. <button type="button" className="log-bar-link" onClick={openForm}>Open the form</button></p>}
         </div> : shown ? <div className={current && !loading ? "" : "log-preview-stale"} aria-busy={loading}>
           <div className="log-preview-head">
-            <span className="app-em app-em-lg" aria-hidden="true">{tagEmoji(tagNames[0] ?? categoryName ?? shown.description)}</span>
+            <Icon className="app-em app-em-lg" name={tagIcon(tagNames[0] ?? categoryName ?? shown.description)} size={24} />
             <div>
               <div className="log-preview-title">{shown.description} · {peso(minor(shown.amount))}</div>
               <div className="log-hint">Expense · {dayLabel(shown.date).toLowerCase()}{shown.time ? `, ${clockLabel(shown.time)}` : ""}</div>
@@ -261,10 +262,10 @@ export function LogBar({ demo = false }: { demo?: boolean }) {
           </div>
           <div className="log-chips">
             <span className="log-hint">Filled in for you:</span>
-            {tagNames.map((name, i) => <span key={`${name}-${i}`} className="log-chip log-chip-sug"><span aria-hidden="true">{tagEmoji(name)}</span>{name}</span>)}
-            {categoryName && !tagNames.length && <span className="log-chip log-chip-line"><span className="sr-only">Category: </span>{!tagNames.length && <span aria-hidden="true">{tagEmoji(categoryName)}</span>}{categoryName}</span>}
-            <span className="log-chip log-chip-line"><span aria-hidden="true">💳</span><span className="sr-only">Account: </span>{accountName}</span>
-            <span className="log-chip log-chip-line"><span aria-hidden="true">📅</span><span className="sr-only">Date: </span>{dayLabel(shown.date)}</span>
+            {tagNames.map((name, i) => <span key={`${name}-${i}`} className="log-chip log-chip-sug"><Icon name={tagIcon(name)} size={16} />{name}</span>)}
+            {categoryName && !tagNames.length && <span className="log-chip log-chip-line"><span className="sr-only">Category: </span>{!tagNames.length && <Icon name={tagIcon(categoryName)} size={16} />}{categoryName}</span>}
+            <span className="log-chip log-chip-line"><Icon name="CreditCard" size={16} /><span className="sr-only">Account: </span>{accountName}</span>
+            <span className="log-chip log-chip-line"><Icon name="Calendar" size={16} /><span className="sr-only">Date: </span>{dayLabel(shown.date)}</span>
           </div>
           {saveError ? <p className="log-error" role="alert">{saveError} Press Enter to try again.</p>
             : <p className="log-hint">Press Enter to log it, or Esc to clear. To change something, edit the text or use the form.</p>}

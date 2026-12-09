@@ -12,8 +12,8 @@ import { ProfileSettings } from '@/components/settings/profile-settings'
 import { SettingsHeading } from '@/components/settings/settings-heading'
 import { SettingsHashTab } from '@/components/settings/settings-tabs'
 import { SETTINGS_TABS, parseSettingsTab, type SettingsTab } from '@/lib/finance/settings-tabs'
-import { ArrowUpRight } from 'lucide-react'
 import { redirect } from 'next/navigation'
+import { Icon } from '@/components/ui/icon'
 
 /** Settings in four tabs (?tab=profile|tags|connections|data); each tab loads only what it shows. */
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
@@ -24,7 +24,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="brand-page settings-page">
-      <PageHeading title="Settings" action={<Link href="/docs" className="text-button">Documentation <ArrowUpRight size={16} aria-hidden="true" /></Link>} description="Your profile, tags, connections and data." />
+      <PageHeading title="Settings" action={<Link href="/docs" className="text-button">Documentation <Icon name="ArrowUpRight" size={16} /></Link>} description="Your profile, tags, connections and data." />
       <SettingsHashTab tab={tab} />
       <nav className="settings-nav settings-tabs" aria-label="Settings sections">
         {SETTINGS_TABS.map(t => <Link key={t.id} href={`/dashboard/settings?tab=${t.id}`} aria-current={t.id === tab ? 'page' : undefined} scroll={false}>{t.label}</Link>)}
@@ -56,7 +56,7 @@ async function ProfileTab({ userId, email }: { userId: string; email: string }) 
     <div className="settings-group-heading"><h2 id="preferences-title">Profile</h2><p>Your profile and how Finance looks.</p></div>
     <ProfileSettings profile={profile} userEmail={email} />
     <section className="surface"><SettingsHeading icon="appearance" title="Appearance" description="Choose a theme or follow your device. Saved on this browser." /><ThemePicker /></section>
-    <section className="surface"><SettingsHeading icon="accounts" title="Accounts" description="Your bank, cash, cards and e-wallets, and their balances." /><Link className="text-button settings-link" href="/dashboard/accounts">Go to Accounts <ArrowUpRight size={16} aria-hidden="true" /></Link></section>
+    <section className="surface"><SettingsHeading icon="accounts" title="Accounts" description="Your bank, cash, cards and e-wallets, and their balances." /><Link className="text-button settings-link" href="/dashboard/accounts">Go to Accounts <Icon name="ArrowUpRight" size={16} /></Link></section>
   </section>
 }
 

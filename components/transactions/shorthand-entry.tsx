@@ -1,9 +1,9 @@
 "use client";
 import { useState } from "react";
-import { Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { entrySchema, type LedgerEntry } from "@/lib/finance/core";
 import { quickLogFallback, quickLogMessages } from "@/lib/finance/quick-log-messages";
+import { Icon } from "@/components/ui/icon";
 
 const NEW_ID = "00000000-0000-4000-8000-000000000001";
 
@@ -38,7 +38,7 @@ export function ShorthandEntry({ demo, onParsed }: { demo: boolean; onParsed: (e
     <label className="workflow-field">Quick entry
       <input value={text} onChange={e => setText(e.target.value)} maxLength={300} placeholder="lunch 250 Cash" autoComplete="off" enterKeyHint="go" />
     </label>
-    <button className="solid-button" disabled={busy || !text.trim()}><Sparkles size={16} aria-hidden="true" />{busy ? "Reading…" : "Fill"}</button>
+    <button className="solid-button" disabled={busy || !text.trim()}><Icon name="Sparkles" size={16} />{busy ? "Reading…" : "Fill"}</button>
     {message && <p className="muted" role="status">{message}</p>}
   </form>;
 }

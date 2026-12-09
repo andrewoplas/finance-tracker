@@ -19,7 +19,7 @@ export async function initializeUserData(supabase: SupabaseClient, userId: strin
     user_id: userId,
     name: cat.name,
     type: 'expense' as const,
-    icon: cat.icon,
+    icon: null, // icons are derived from the name when shown
     color: cat.color,
     is_system: true,
   }))
@@ -29,7 +29,7 @@ export async function initializeUserData(supabase: SupabaseClient, userId: strin
     user_id: userId,
     name: cat.name,
     type: 'income' as const,
-    icon: cat.icon,
+    icon: null, // icons are derived from the name when shown
     color: cat.color,
     is_system: true,
   }))

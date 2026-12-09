@@ -3,12 +3,12 @@
 import { useRef, useState, useTransition, type ComponentProps } from "react";
 import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { isNavigableMonth, monthHref, shiftMonth, yearHref } from "@/lib/finance/monthly-navigation";
 import {
   Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription,
   DrawerTrigger, DrawerClose,
 } from "@/components/ui/drawer";
+import { Icon } from "@/components/ui/icon";
 
 const monthLabel = (month: string) => new Intl.DateTimeFormat("en", {
   month: "long", year: "numeric", timeZone: "UTC",
@@ -77,7 +77,7 @@ export function PeriodPicker({ month, selectedYear, allowYear = false }: { month
       {validPeriod(previous) && <MonthLink eager={!selectedYear} href={href(previous)}
         aria-label={selectedYear ? "Previous year" : "Previous month"} aria-disabled={pending}
         onNavigate={event => { event.preventDefault(); navigate(previous, false); }}>
-        <ChevronLeft size={18} />
+        <Icon name="ChevronLeft" size={18} />
       </MonthLink>}
       <Drawer open={open} onOpenChange={setOpen} shouldScaleBackground={false}>
         <DrawerTrigger asChild><button className="period-chip" disabled={pending}
@@ -85,7 +85,7 @@ export function PeriodPicker({ month, selectedYear, allowYear = false }: { month
         <DrawerContent className="period-sheet">
           <DrawerHeader><div className="entry-sheet-heading">
             <DrawerTitle>Choose period</DrawerTitle>
-            <DrawerClose aria-label="Close period picker"><X size={20} /></DrawerClose>
+            <DrawerClose aria-label="Close period picker"><Icon name="X" size={20} /></DrawerClose>
           </div><DrawerDescription>{allowYear ? "Choose a month or a whole year for the overview." : "Choose a month for this view."}</DrawerDescription></DrawerHeader>
           <div className="period-content">
             <label className="workflow-field">Year<input aria-label="Year" type="number"
@@ -97,7 +97,7 @@ export function PeriodPicker({ month, selectedYear, allowYear = false }: { month
                 .format(new Date(Date.UTC(2026, i, 1)));
               if (!isNavigableMonth(value)) return <button disabled key={i}>{short}</button>;
               if (value === (selectedYear ?? month)) return <button key={i} aria-pressed onClick={() => navigate(value, true)}>
-                {short}<Check size={16} />
+                {short}<Icon name="Check" size={16} />
               </button>;
               return <MonthLink key={i} href={href(value)} replace
                 aria-label={monthLabel(value)} onNavigate={event => { event.preventDefault(); navigate(value, true); }}>
@@ -110,7 +110,7 @@ export function PeriodPicker({ month, selectedYear, allowYear = false }: { month
       {validPeriod(next) && <MonthLink eager={!selectedYear} href={href(next)}
         aria-label={selectedYear ? "Next year" : "Next month"} aria-disabled={pending}
         onNavigate={event => { event.preventDefault(); navigate(next, false); }}>
-        <ChevronRight size={18} />
+        <Icon name="ChevronRight" size={18} />
       </MonthLink>}
     </div>
     <span className="month-loading" role="status">{pending ? `Loading ${(targetMonth.length === 4 ? targetMonth : monthLabel(targetMonth))}…` : ""}</span>

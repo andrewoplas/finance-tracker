@@ -2,8 +2,8 @@
 
 import React from 'react'
 import { Button } from '@/components/ui/button'
-import { AlertCircle } from 'lucide-react'
 import { BrandLogo } from '@/components/layout/brand-logo'
+import { Icon } from '@/components/ui/icon'
 
 interface Props {
   children: React.ReactNode
@@ -32,7 +32,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
           <BrandLogo />
           <div className="surface status-page space-y-4">
             <div className="h-16 w-16 rounded-2xl bg-destructive/10 flex items-center justify-center mx-auto">
-              <AlertCircle className="h-8 w-8 text-destructive" />
+              <Icon name="CircleAlert" size={32} className="text-destructive" />
             </div>
             <h1>Something went wrong</h1>
             <p className="text-muted-foreground text-sm">

@@ -1,5 +1,6 @@
 import { minor, monthlyReport, type LedgerEntry } from "./core";
 import { quickLookSince } from "./quick-look";
+import type { IconName } from "../../components/ui/icon";
 
 /* Month wrap-up: the headline sentences, "Where it went" and the loose ends.
  * Amounts are whole centavos. */
@@ -104,7 +105,7 @@ export function whereItWent(entries: Pick<LedgerEntry, "type" | "tag_ids" | "amo
     .slice(0, limit);
 }
 
-export type LooseEnd = { key: string; emoji: string; title: string; detail: string; href: string };
+export type LooseEnd = { key: string; icon: IconName; title: string; detail: string; href: string };
 
 /**
  * The open items from closing a month, in plain words. A count of null means the
@@ -129,26 +130,26 @@ export function looseEnds({ month, today, pendingInMonth, waitingTexts, unsetBal
   const inQuickLook = month >= quickLookSince(today).slice(0, 7);
   if (pendingInMonth === null) unchecked.push("entries that need a look");
   else if (pendingInMonth > 0) items.push({
-    key: "pending", emoji: "❓",
+    key: "pending", icon: "Eye",
     title: `${plural(pendingInMonth, "entry needs", "entries need")} a quick look`,
     detail: "check the tag, account or amount",
     href: inQuickLook ? "/dashboard/inbox" : `/dashboard?month=${month}&view=transactions&filter=pending`,
   });
   if (waitingTexts === null) unchecked.push("card texts and quick logs");
   else if (waitingTexts > 0) items.push({
-    key: "texts", emoji: "📨",
+    key: "texts", icon: "MessageSquare",
     title: `${plural(waitingTexts, "card text or quick log is", "card texts or quick logs are")} waiting`,
     detail: "save or skip each one", href: "/dashboard/inbox",
   });
   if (unsetBalances === null) unchecked.push("account balances");
   else if (unsetBalances > 0) items.push({
-    key: "balances", emoji: "🏦",
+    key: "balances", icon: "Wallet",
     title: `${plural(unsetBalances, "account balance isn’t", "account balances aren’t")} set`,
     detail: "so your net worth is a guess", href: "/dashboard/accounts?setup=1",
   });
   if (overdueBills === null) unchecked.push("bills");
   else if (overdueBills > 0) items.push({
-    key: "bills", emoji: "📅",
+    key: "bills", icon: "Calendar",
     title: `${plural(overdueBills, "bill is", "bills are")} overdue`,
     detail: "they didn’t log themselves; log them from Bills", href: "/dashboard/recurring",
   });

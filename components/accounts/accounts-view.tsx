@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MoreHorizontal } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { toast } from "sonner";
 import { commitOperation } from "@/lib/finance/client";
 import { saveRecord } from "@/lib/finance/records-client";
@@ -86,7 +86,7 @@ export function AccountsView({ accounts, worth, cards, month, today, setup = fal
     const open = form?.id === account.id;
     return <li key={account.id}>
       <div className={`acc-row${account.is_archived ? " bill-paused" : ""}`}>
-        <span className="app-em" aria-hidden="true">{kind.emoji}</span>
+        <Icon className="app-em" name={kind.icon} />
         <span className="app-item-text"><b>{account.name}</b><small>{kind.label}</small></span>
         {words !== null ? <span className={`app-amt${account.balance?.startsWith("-") ? "" : isCard(account.type) ? " app-in" : ""}`}>{words}</span>
           : account.is_archived ? <span className="acc-unknown">not set</span>
@@ -94,7 +94,7 @@ export function AccountsView({ accounts, worth, cards, month, today, setup = fal
             onClick={() => { setForm(open ? null : { id: account.id, mode: "set" }); setDeleting(null); }}>Set balance<span className="sr-only"> for {account.name}</span></button>}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" id={`account-menu-${account.id}`} className="bud-menu" disabled={busy === account.id} aria-label={`Manage ${account.name}`}><MoreHorizontal size={18} aria-hidden="true" /></button>
+            <button type="button" id={`account-menu-${account.id}`} className="bud-menu" disabled={busy === account.id} aria-label={`Manage ${account.name}`}><span className="row-menu-dots" aria-hidden="true">⋯</span></button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="app-menu" onCloseAutoFocus={event => {
             const target = focusAfterMenu.current;
@@ -164,7 +164,7 @@ export function AccountsView({ accounts, worth, cards, month, today, setup = fal
       </div>
       {cards === null ? <p className="app-empty" role="status">Your card totals couldn’t load, so none are shown. Refresh to try again.</p>
         : <ul className="app-list">{cards.map(card => <li key={card.id} className="app-item">
-          <span className="app-em" aria-hidden="true">💳</span>
+          <Icon className="app-em" name="CreditCard" />
           <span className="app-item-text acc-wrap"><b>{card.name}</b><small>{[card.installments ? `${peso(card.installments)} in installments` : "no installments", card.payments ? `${peso(card.payments)} paid` : "nothing paid yet"].join(" · ")}</small></span>
           <span className="app-amt">{peso(card.purchases + card.installments)}<span className="acc-charged"> charged</span></span>
         </li>)}</ul>}
@@ -294,7 +294,7 @@ function SetBalances({ accounts, today, demo, focusFirst, onNotNow, onDone }: {
       const value = values[account.id] ?? "", isSkipped = skipped.has(account.id);
       const ok = !isSkipped && value.trim() !== "" && observedBalance(value, account.type) !== null;
       return <li key={account.id} className={isSkipped ? "acc-skipped" : undefined}>
-        <span className="app-em" aria-hidden="true">{kind.emoji}</span>
+        <Icon className="app-em" name={kind.icon} />
         <span className="app-item-text acc-wrap"><b>{account.name}</b><small>{kind.label}{card ? " · type what you owe" : ""}</small></span>
         <span className="acc-setup-input">
           <label className="sr-only" htmlFor={`setup-${account.id}`}>{card ? `What you owe on ${account.name}` : `What’s in ${account.name}`}</label>

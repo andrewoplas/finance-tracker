@@ -33,7 +33,7 @@ export function EditAccountDialog({ account, open, onOpenChange, demo = false }:
     if (!allowed(type)) return
     if (demo) { toast.message('Demo only. Nothing is saved.'); onOpenChange(false); return }
     setLoading(true)
-    const failure = await saveRecord({ op: 'account.update', id: account.id, name, type, icon: ACCOUNT_TYPES.find(t => t.value === type)?.icon ?? null })
+    const failure = await saveRecord({ op: 'account.update', id: account.id, name, type, icon: null })
     if (failure) { setError(failure); setLoading(false); return }
     toast.success('Saved')
     onOpenChange(false)
@@ -53,7 +53,7 @@ export function EditAccountDialog({ account, open, onOpenChange, demo = false }:
           </label>
           <label className="workflow-field">Type
             <select value={type} onChange={e => setType(e.target.value as AccountType)}>
-              {ACCOUNT_TYPES.map(t => <option key={t.value} value={t.value} disabled={!allowed(t.value)}>{accountKind(t.value).emoji} {accountKind(t.value).label}</option>)}
+              {ACCOUNT_TYPES.map(t => <option key={t.value} value={t.value} disabled={!allowed(t.value)}>{accountKind(t.value).label}</option>)}
             </select>
           </label>
           {locked && <p className="txe-note">{isCard(account.type) ? 'This card already has a balance, so it can’t become another kind of account. Add a new account instead.' : 'This account already has a balance, so it can’t become a credit card. Add a new account instead.'}</p>}

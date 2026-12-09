@@ -30,7 +30,7 @@ export function AddAccountButton({ demo = false }: { demo?: boolean }) {
     setLoading(true)
     const failure = await saveRecord({
       op: 'account.create', name, type,
-      icon: ACCOUNT_TYPES.find(t => t.value === type)?.icon ?? null,
+      icon: null, // the icon comes from the type when shown
       opening_balance: opening,
     })
     if (failure) { setError(failure); setLoading(false); return }
@@ -56,7 +56,7 @@ export function AddAccountButton({ demo = false }: { demo?: boolean }) {
           </label>
           <label className="workflow-field">Type
             <select value={type} onChange={e => setType(e.target.value as AccountType)}>
-              {ACCOUNT_TYPES.map(t => <option key={t.value} value={t.value}>{accountKind(t.value).emoji} {accountKind(t.value).label}</option>)}
+              {ACCOUNT_TYPES.map(t => <option key={t.value} value={t.value}>{accountKind(t.value).label}</option>)}
             </select>
           </label>
           <label className="workflow-field">{card ? 'What you owe on it right now' : 'What’s in it right now'} <small>(optional, you can set it later)</small>

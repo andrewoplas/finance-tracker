@@ -1,5 +1,6 @@
 import { pesoInput } from "./budget";
 import type { Operation } from "./contracts";
+import type { IconName } from "../../components/ui/icon";
 
 /* Setting and checking account balances (Accounts page).
  *
@@ -14,15 +15,17 @@ import type { Operation } from "./contracts";
 
 export type AccountKind = "cash" | "bank" | "e-wallet" | "credit-card" | "savings" | "investment";
 
-const kinds: Record<AccountKind, { emoji: string; label: string }> = {
-  cash: { emoji: "💵", label: "cash" },
-  bank: { emoji: "🏦", label: "bank" },
-  "credit-card": { emoji: "💳", label: "credit card" },
-  "e-wallet": { emoji: "📱", label: "e-wallet" },
-  savings: { emoji: "🐖", label: "savings" },
-  investment: { emoji: "📈", label: "investment" },
+const kinds: Record<AccountKind, { icon: IconName; label: string }> = {
+  cash: { icon: "Wallet", label: "cash" },
+  bank: { icon: "Archive", label: "bank" },
+  "credit-card": { icon: "CreditCard", label: "credit card" },
+  "e-wallet": { icon: "Tablet", label: "e-wallet" },
+  savings: { icon: "Plant", label: "savings" },
+  investment: { icon: "TrendingUp", label: "investment" },
 };
-export const accountKind = (type: string) => kinds[type as AccountKind] ?? { emoji: "🏦", label: "account" };
+/** Icon and label for an account type. The icon comes from the type, never from the
+ * stored `accounts.icon` value (older rows hold emoji there). */
+export const accountKind = (type: string) => kinds[type as AccountKind] ?? { icon: "Archive" as IconName, label: "account" };
 export const isCard = (type: string) => type === "credit-card";
 
 /**

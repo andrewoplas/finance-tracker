@@ -160,7 +160,7 @@ export function AddRecurringButton({ demo = false }: { demo?: boolean }) {
               <SelectContent>
                 {accounts.map((account) => (
                   <SelectItem key={account.id} value={account.id}>
-                    {account.icon} {account.name}
+                    {account.name}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -177,7 +177,7 @@ export function AddRecurringButton({ demo = false }: { demo?: boolean }) {
               <SelectContent>
                 {filteredCategories.map((category) => (
                   <SelectItem key={category.id} value={category.id}>
-                    {category.icon} {category.name}
+                    {category.name}
                   </SelectItem>
                 ))}
               </SelectContent>

@@ -4,16 +4,16 @@ import Link from 'next/link'
 import { BrandLogo } from './brand-logo'
 import { MonthlyLink } from '@/components/dashboard/monthly-link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Menu } from 'lucide-react'
+import { Icon, type IconName } from '@/components/ui/icon'
 import { navPlaces } from './nav-items'
 import { useNeedsLookCount } from './needs-look-store'
 import { createClient } from '@/lib/supabase/client'
 import { useState } from 'react'
 import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 
-const secondaryItems = [
-  { href: '/dashboard/accounts', label: 'Accounts', emoji: '🏦' },
-  { href: '/dashboard/settings', label: 'Settings', emoji: '⚙️' },
+const secondaryItems: { href: string; label: string; icon: IconName }[] = [
+  { href: '/dashboard/accounts', label: 'Accounts', icon: 'Wallet' },
+  { href: '/dashboard/settings', label: 'Settings', icon: 'Settings' },
 ]
 
 function SecondaryNav({ demo, onItemClick }: { demo: boolean; onItemClick?: () => void }) {
@@ -21,9 +21,9 @@ function SecondaryNav({ demo, onItemClick }: { demo: boolean; onItemClick?: () =
   const router = useRouter()
   if (demo) {
     return <div className="app-nav-secondary">
-      <Link className="app-nav-link" href="/demo/accounts" onClick={onItemClick} aria-current={pathname === '/demo/accounts' ? 'page' : undefined}><span className="app-nav-emoji" aria-hidden="true">🏦</span>Accounts</Link>
+      <Link className="app-nav-link" href="/demo/accounts" onClick={onItemClick} aria-current={pathname === '/demo/accounts' ? 'page' : undefined}><Icon className="app-nav-icon" name="Wallet" size={18} />Accounts</Link>
       <p className="app-nav-note">Demo with made-up numbers. Nothing is saved.</p>
-      <Link className="app-nav-link" href="/login" onClick={onItemClick}><span className="app-nav-emoji" aria-hidden="true">🔑</span>Sign in</Link>
+      <Link className="app-nav-link" href="/login" onClick={onItemClick}><Icon className="app-nav-icon" name="LogIn" size={18} />Sign in</Link>
     </div>
   }
   async function logOut() {
@@ -33,10 +33,10 @@ function SecondaryNav({ demo, onItemClick }: { demo: boolean; onItemClick?: () =
   return <div className="app-nav-secondary">
     {secondaryItems.map(item => <Link key={item.href} className="app-nav-link" href={item.href} onClick={onItemClick}
       aria-current={pathname === item.href ? 'page' : undefined}>
-      <span className="app-nav-emoji" aria-hidden="true">{item.emoji}</span>{item.label}
+      <Icon className="app-nav-icon" name={item.icon} size={18} />{item.label}
     </Link>)}
     <button type="button" className="app-nav-link app-nav-logout" onClick={logOut}>
-      <span className="app-nav-emoji" aria-hidden="true">👋</span>Log out
+      <Icon className="app-nav-icon" name="LogOut" size={18} />Log out
     </button>
   </div>
 }
@@ -58,7 +58,7 @@ export function Sidebar({ demo = false }: { demo?: boolean }) {
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
             <button type="button" className="app-topbar-menu" aria-label={demo ? 'Demo menu' : 'Accounts, settings and log out'}>
-              <Menu size={20} aria-hidden="true" />
+              <Icon name="Menu" size={20} />
             </button>
           </SheetTrigger>
           <SheetContent side="right" className="app-sheet w-72 p-0 border-l-0">
@@ -76,7 +76,7 @@ export function Sidebar({ demo = false }: { demo?: boolean }) {
           {places.map(place => (
             <div key={place.name} className="app-nav-item">
               <MonthlyLink href={place.href} className="app-nav-link" aria-current={place.active ? 'page' : undefined}>
-                <span className="app-nav-emoji" aria-hidden="true">{place.emoji}</span>
+                <Icon className="app-nav-icon" name={place.icon} size={18} />
                 {place.name}
               </MonthlyLink>
               {/* The count is its own link to Quick look (a link can't sit inside another link). */}

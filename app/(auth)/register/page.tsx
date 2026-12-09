@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { toast } from 'sonner'
-import { Loader2, Mail, Lock, User } from 'lucide-react'
+import { Icon } from '@/components/ui/icon'
 
 export default function RegisterPage() {
   const [name, setName] = useState('')
@@ -56,7 +56,7 @@ export default function RegisterPage() {
             <div className="space-y-2">
               <Label htmlFor="name" className="text-muted-foreground">Name</Label>
               <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Icon name="CircleUser" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="name"
                   type="text"
@@ -72,7 +72,7 @@ export default function RegisterPage() {
             <div className="space-y-2">
               <Label htmlFor="email" className="text-muted-foreground">Email</Label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Icon name="Mail" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="email"
                   type="email"
@@ -88,7 +88,7 @@ export default function RegisterPage() {
             <div className="space-y-2">
               <Label htmlFor="password" className="text-muted-foreground">Password</Label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Icon name="Lock" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="password"
                   type="password"
@@ -112,7 +112,7 @@ export default function RegisterPage() {
             >
               {loading ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Icon name="RotateCw" size={16} className="animate-spin" />
                   Creating account...
                 </>
               ) : (

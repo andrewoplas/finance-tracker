@@ -2,7 +2,8 @@ import Link from "next/link";
 import { PeriodPicker } from "@/components/dashboard/period-picker";
 import { MonthlyReflection } from "./monthly-reflection";
 import { TrendChart } from "./trend-chart";
-import { tagEmoji } from "@/lib/finance/tag-emoji";
+import { Icon } from "@/components/ui/icon";
+import { tagIcon, UNTAGGED_ICON } from "@/lib/finance/tag-icon";
 import { monthYearName, wrapUpHeadline, type LooseEnd, type WhereItWent } from "@/lib/finance/wrap-up";
 import type { monthlyReport } from "@/lib/finance/core";
 
@@ -45,7 +46,7 @@ export function WrapUpView({ data, demo = false }: { data: WrapUpData; demo?: bo
     <h1 className="today-headline">
       {headline.lead}{headline.amount && <mark>{headline.amount}</mark>}{headline.tail}
     </h1>
-    {headline.sub && <p className="today-sub">{headline.sub}{headline.celebrate && <span aria-hidden="true"> 🎉</span>}</p>}
+    {headline.sub && <p className="today-sub">{headline.sub}</p>}
 
     <div className="wrap-grid">
       <div className="wrap-chart-area">
@@ -57,7 +58,7 @@ export function WrapUpView({ data, demo = false }: { data: WrapUpData; demo?: bo
         {data.where === null ? <p className="app-empty" role="status">Your tags couldn’t load, so this is hidden for now. Refresh to try again.</p>
           : data.where.length ? <ul className="app-list">{data.where.map(row => <li key={row.id ?? "none"}>
           <Link className="app-item wrap-link-row" href={activityHref(row.id ? `tag:${row.id}` : "untagged")}>
-            <span className="app-em" aria-hidden="true">{row.id ? tagEmoji(row.name) : "❓"}</span>
+            <Icon className="app-em" name={row.id ? tagIcon(row.name) : UNTAGGED_ICON} />
             <span className="app-item-text"><b>{row.name}</b><small>{row.count} {row.count === 1 ? "entry" : "entries"}</small></span>
             <span className="app-amt">{peso(row.amount)}</span>
           </Link>
@@ -74,12 +75,12 @@ export function WrapUpView({ data, demo = false }: { data: WrapUpData; demo?: bo
           {items.length > 0 && <span className="act-pill">before you close it</span>}
         </div>
         {items.length > 0 && <ul className="app-list">{items.map(item => <li key={item.key} className="app-item">
-          <span className="app-em" aria-hidden="true">{item.emoji}</span>
+          <Icon className="app-em" name={item.icon} />
           <span className="app-item-text wrap-wrap"><b>{item.title}</b><small>{item.detail}</small></span>
           <Link className="wrap-fix" href={looseHref(item.href)}>Fix<span className="sr-only">: {item.title}</span> <span aria-hidden="true">→</span></Link>
         </li>)}</ul>}
         {unchecked.length > 0 && <p className="app-empty" role="status">Couldn’t check {unchecked.join(", ")} right now. Refresh to try again.</p>}
-        {!items.length && !unchecked.length && <p className="app-empty wrap-done">Nothing left to tidy. <span aria-hidden="true">🎉</span></p>}
+        {!items.length && !unchecked.length && <p className="app-empty wrap-done">Nothing left to tidy.</p>}
       </section>
     </div>
 

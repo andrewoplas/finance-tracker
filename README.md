@@ -12,6 +12,9 @@ Live: <https://finance.andrewoplas.com> · Synthetic demo (no login): `/demo`
 - Supabase (Postgres, Auth, row-level security). Money is `numeric(12,2)` and
   calculated in whole centavos (`lib/finance/core.ts`). Dates use Asia/Manila.
 - Tailwind CSS with shadcn/ui primitives, Chart.js for charts.
+- Icons: [Rune Icons](https://www.runeicons.com/) (`runeicons-react`, outline style), through
+  `components/ui/icon.tsx`. It replaced lucide-react; `tests/icons.test.ts` keeps lucide
+  and emoji out. Licence notice in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Ways in
 

@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { minor, manilaToday } from "@/lib/finance/core";
 import { commitOperation } from "@/lib/finance/client";
@@ -12,7 +11,8 @@ import {
   billTimeline, billsLeftThisMonth, frequencyLabel, monthlyTotals, nextOccurrence, whenLabel,
   type BillItem, type InstallmentPlanSummary,
 } from "@/lib/finance/bills";
-import { tagEmoji } from "@/lib/finance/tag-emoji";
+import { Icon } from "@/components/ui/icon";
+import { BILL_ICON, INCOME_ICON, tagIcon } from "@/lib/finance/tag-icon";
 import { peso } from "@/components/dashboard/today-view";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AddRecurringButton } from "@/components/recurring/add-recurring-button";
@@ -23,7 +23,7 @@ const shortDate = (date: string) => new Intl.DateTimeFormat("en-US", { month: "s
 
 /** Name first: the description, falling back to the category, then a plain word. */
 export const billName = (item: BillItem) => item.description?.trim() || item.category || (item.type === "income" ? "Payday" : "Bill");
-export const billEmoji = (item: BillItem) => item.type === "income" ? "💼" : tagEmoji(item.description, "") || tagEmoji(item.category, "📅");
+export const billIcon = (item: BillItem) => item.type === "income" ? INCOME_ICON : tagIcon(item.description, null) ?? tagIcon(item.category, BILL_ICON);
 
 /** Bills and paydays: active schedules on a timeline, monthly totals and card installments. */
 export function BillsView({ items: initialItems, installments, today, demo = false, error }: {
@@ -84,7 +84,7 @@ export function BillsView({ items: initialItems, installments, today, demo = fal
     return <li key={item.id}>
       <div className={`bill-row${item.is_active ? "" : " bill-paused"}`}>
         <span className="bill-day" aria-hidden="true"><b>{Number(item.next_date.slice(8, 10))}</b><small>{weekday(item.next_date)}</small></span>
-        <span className="app-em" aria-hidden="true">{billEmoji(item)}</span>
+        <Icon className="app-em" name={billIcon(item)} />
         <span className="app-item-text">
           <b>{billName(item)}</b>
           <small><span className="sr-only">{shortDate(item.next_date)}, </span>{meta}</small>
@@ -92,7 +92,7 @@ export function BillsView({ items: initialItems, installments, today, demo = fal
         <span className={`app-amt${item.type === "income" ? " app-in" : ""}`}>{item.type === "income" ? "+" : ""}{peso(amount)}<span className="sr-only">{item.type === "income" ? " in" : " out"}</span></span>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" id={`bill-menu-${item.id}`} className="bud-menu" disabled={busy === item.id} aria-label={`Manage ${billName(item)}`}><MoreHorizontal size={18} aria-hidden="true" /></button>
+            <button type="button" id={`bill-menu-${item.id}`} className="bud-menu" disabled={busy === item.id} aria-label={`Manage ${billName(item)}`}><span className="row-menu-dots" aria-hidden="true">⋯</span></button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="app-menu" onCloseAutoFocus={event => {
             const target = focusAfterMenu.current;
@@ -152,12 +152,12 @@ export function BillsView({ items: initialItems, installments, today, demo = fal
           <div className="app-card-head"><h2 id="bills-month-title">Each month</h2></div>
           <ul className="app-list">
             <li className="app-item">
-              <span className="app-em" aria-hidden="true">💼</span>
+              <Icon className="app-em" name={INCOME_ICON} />
               <span className="app-item-text"><b>Paydays</b><small>{paydayNames || "None yet"}</small></span>
               <span className="app-amt app-in">+{peso(totals.income)}</span>
             </li>
             <li className="app-item">
-              <span className="app-em" aria-hidden="true">🧾</span>
+              <Icon className="app-em" name="Receipt" />
               <span className="app-item-text"><b>Bills</b><small>{totals.billCount ? `${totals.billCount} that repeat` : "None yet"}</small></span>
               <span className="app-amt">{peso(totals.bills)}</span>
             </li>

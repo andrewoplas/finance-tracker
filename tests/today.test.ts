@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { daysInMonth, dueLabel, manilaGreeting, previousDay, spendingByTag, totalCentavos, usualPace } from "../lib/finance/today";
-import { tagEmoji, NEUTRAL_EMOJI } from "../lib/finance/tag-emoji";
+import { tagIcon, NEUTRAL_ICON } from "../lib/finance/tag-icon";
 import type { LedgerEntry } from "../lib/finance/core";
 
 test("usual pace averages previous months with spending and scales to the day, centavo-exact", () => {
@@ -52,27 +52,29 @@ test("date helpers label upcoming items in plain words", () => {
   assert.equal(manilaGreeting(new Date("2026-12-07T11:00:00Z")), "evening"); // 7 PM
 });
 
-test("tag emoji matches keywords case-insensitively with a neutral fallback", () => {
-  assert.equal(tagEmoji("Food & Dining"), "🍜");
-  assert.equal(tagEmoji("TRANSPORTATION"), "🚗");
-  assert.equal(tagEmoji("Utilities"), "💡");
-  assert.equal(tagEmoji("subscriptions"), "📺");
-  assert.equal(tagEmoji("Apartment"), "🏠");
-  assert.equal(tagEmoji("rent"), "🏠");
-  assert.equal(tagEmoji("Gift"), "🎁");
-  assert.equal(tagEmoji("Health"), "💊");
-  assert.equal(tagEmoji("Sports"), "🏸");
-  assert.equal(tagEmoji("Office"), "🗂️");
-  assert.equal(tagEmoji("Games"), "🎮");
-  assert.equal(tagEmoji("Social"), "🥂");
-  assert.equal(tagEmoji("Fitness"), "💪");
-  assert.equal(tagEmoji("Apparel"), "👕");
-  assert.equal(tagEmoji("Motorcycle"), "🏍️");
-  assert.equal(tagEmoji("Trip"), "✈️");
-  assert.equal(tagEmoji("Income"), "💼");
-  assert.equal(tagEmoji("Symph payday"), "💼");
-  assert.equal(tagEmoji("Payment"), NEUTRAL_EMOJI);
-  assert.equal(tagEmoji("Zzz"), NEUTRAL_EMOJI);
-  assert.equal(tagEmoji(""), NEUTRAL_EMOJI);
-  assert.equal(tagEmoji(null, "📅"), "📅");
+test("tag icon matches keywords case-insensitively with a neutral fallback", () => {
+  assert.equal(tagIcon("Food & Dining"), "Apple");
+  assert.equal(tagIcon("TRANSPORTATION"), "Truck");
+  assert.equal(tagIcon("Utilities"), "Zap");
+  assert.equal(tagIcon("subscriptions"), "Tv");
+  assert.equal(tagIcon("Apartment"), "House");
+  assert.equal(tagIcon("rent"), "House");
+  assert.equal(tagIcon("Gift"), "Gift");
+  assert.equal(tagIcon("Health"), "Heart");
+  assert.equal(tagIcon("Sports"), "Flag");
+  assert.equal(tagIcon("Office"), "Folder");
+  assert.equal(tagIcon("Games"), "Puzzle");
+  assert.equal(tagIcon("Social"), "Users");
+  assert.equal(tagIcon("Fitness"), "Activity");
+  assert.equal(tagIcon("Apparel"), "ShoppingBag");
+  assert.equal(tagIcon("Motorcycle"), "Truck");
+  assert.equal(tagIcon("Trip"), "Globe");
+  assert.equal(tagIcon("Income"), "ArrowDownLeft");
+  assert.equal(tagIcon("Symph payday"), "ArrowDownLeft");
+  assert.equal(tagIcon("Pets"), NEUTRAL_ICON);
+  assert.equal(tagIcon("Payment"), NEUTRAL_ICON);
+  assert.equal(tagIcon("Zzz"), NEUTRAL_ICON);
+  assert.equal(tagIcon(""), NEUTRAL_ICON);
+  assert.equal(tagIcon(null, "Calendar"), "Calendar");
+  assert.equal(tagIcon("Zzz", null), null);
 });

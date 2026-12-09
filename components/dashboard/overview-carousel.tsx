@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useImperativeHandle, useLayoutEffect, type Ref, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 
 export type OverviewCarouselHandle = { goTo: (index: number) => void };
 
@@ -39,8 +39,8 @@ export function OverviewCarousel({ cards, carouselRef }: {
     <div className="overview-carousel-heading">
       <p aria-live="polite" aria-atomic="true"><strong>{cards[active].title}</strong><span>{active + 1} / {cards.length}</span></p>
       <div className="overview-carousel-arrows">
-        <button type="button" aria-label="Previous overview card" disabled={active === 0} onClick={() => goTo(active - 1)}><ChevronLeft size={20} /></button>
-        <button type="button" aria-label="Next overview card" disabled={active === cards.length - 1} onClick={() => goTo(active + 1)}><ChevronRight size={20} /></button>
+        <button type="button" aria-label="Previous overview card" disabled={active === 0} onClick={() => goTo(active - 1)}><Icon name="ChevronLeft" size={20} /></button>
+        <button type="button" aria-label="Next overview card" disabled={active === cards.length - 1} onClick={() => goTo(active + 1)}><Icon name="ChevronRight" size={20} /></button>
       </div>
     </div>
     <div ref={track} className="overview-carousel-track" tabIndex={0} aria-label="Swipe or use left and right arrow keys to browse overview cards"

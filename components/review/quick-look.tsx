@@ -9,7 +9,8 @@ import { commitOperation } from "@/lib/finance/client";
 import { isRevisionConflict, reviewedAmend } from "@/lib/finance/amend";
 import { activityDayLabel, entryName } from "@/lib/finance/activity";
 import { cardKeyAllowed, timeLeftLabel, type QuickLookDuplicate, type QuickLookItem, type QuickLookSms, type QuickLookTransaction } from "@/lib/finance/quick-look";
-import { tagEmoji } from "@/lib/finance/tag-emoji";
+import { Icon, type IconName } from "@/components/ui/icon";
+import { INCOME_ICON, TRANSFER_ICON, UNTAGGED_ICON, tagIcon } from "@/lib/finance/tag-icon";
 import { usePublishNeedsLookCount } from "@/components/layout/needs-look-store";
 import { TransactionDialog } from "@/components/transactions/transaction-dialog";
 import { peso } from "@/components/dashboard/today-view";
@@ -101,7 +102,7 @@ export function QuickLook({ items, total, older, accounts, tags, tagsAvailable, 
     <p className="ql-count" role="status" aria-live="polite">{progress}{note && <span className="sr-only">. {note}</span>}</p>
     {note && !finished && <p className="ql-note" aria-hidden="true">{note}</p>}
     {finished ? <section className="ql-card ql-end" aria-labelledby="ql-end-title">
-      <h2 id="ql-end-title" tabIndex={-1} ref={endHeading}>{skipped ? "That’s it for now" : "All clear 🎉"}</h2>
+      <h2 id="ql-end-title" tabIndex={-1} ref={endHeading}>{skipped ? "That’s it for now" : "All clear"}</h2>
       <p>{skipped
         ? `You skipped ${skipped} ${skipped === 1 ? "thing" : "things"}. ${skipped === 1 ? "It stays" : "They stay"} here for next time.`
         : total > items.length ? `More are waiting. Come back to check the next ${Math.min(total - items.length, 50)}.` : "Nothing else needs a look."}</p>
@@ -123,14 +124,14 @@ export function QuickLook({ items, total, older, accounts, tags, tagsAvailable, 
 }
 
 /** Shared card frame: icon, a meta line, the title (focused when the card appears), then the question. */
-function CardFrame({ emoji, meta, title, children, actions, error, conflict }: {
-  emoji: string; meta: string; title: string; children: React.ReactNode; actions: React.ReactNode; error: string; conflict: boolean;
+function CardFrame({ icon, meta, title, children, actions, error, conflict }: {
+  icon: IconName; meta: string; title: string; children: React.ReactNode; actions: React.ReactNode; error: string; conflict: boolean;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, []);
   return <>
     <section className="ql-card" aria-labelledby="ql-title">
-      <span className="app-em ql-em" aria-hidden="true">{emoji}</span>
+      <Icon className="app-em ql-em" name={icon} size={24} />
       <p className="ql-meta">{meta}</p>
       <h2 id="ql-title" className="ql-title" ref={heading} tabIndex={-1}>{title}</h2>
       {children}
@@ -181,7 +182,7 @@ function CategoryChoice({ value, guess, categories, onChange, label, keyed }: {
     <h3>{label}</h3>
     <div className="ql-chips" role="group" aria-label={label}>
       {ordered.slice(0, 8).map((category, index) => <button type="button" key={category.id} className="ql-chip" aria-pressed={value === category.id} onClick={() => onChange(category.id)}>
-        <span aria-hidden="true">{tagEmoji(category.name)}</span>{category.name}{category.id === guess && <span className="ql-chip-note"> · usual</span>}{keyed && index < 3 && <span className="sr-only"> (key {index + 1})</span>}
+        <Icon name={tagIcon(category.name)} size={16} />{category.name}{category.id === guess && <span className="ql-chip-note"> · usual</span>}{keyed && index < 3 && <span className="sr-only"> (key {index + 1})</span>}
       </button>)}
     </div>
     {ordered.length > 8 && <label className="ql-select">Other categories<select value={ordered.slice(0, 8).some(c => c.id === value) ? "" : value} onChange={event => event.target.value && onChange(event.target.value)}>
@@ -200,14 +201,14 @@ function TagQuestion({ name, suggestions, matchedBefore, value, onChange, shared
     <h3>What was this for?</h3>
     <div className="ql-chips" role="group" aria-label="Tag">
       {choices.map((id, index) => <button type="button" key={id} className="ql-chip" aria-pressed={value === id} onClick={() => onChange(id)}>
-        <span aria-hidden="true">{tagEmoji(shared.tagName.get(id))}</span>{shared.tagName.get(id)}{index === 0 && suggestions[0] === id && <span className="ql-chip-note"> · my guess</span>}{index < 3 && <span className="sr-only"> (key {index + 1})</span>}
+        <Icon name={tagIcon(shared.tagName.get(id))} size={16} />{shared.tagName.get(id)}{index === 0 && suggestions[0] === id && <span className="ql-chip-note"> · my guess</span>}{index < 3 && <span className="sr-only"> (key {index + 1})</span>}
       </button>)}
       <button type="button" className="ql-chip ql-chip-line" aria-expanded={picking} onClick={() => setPicking(open => !open)}>Something else…</button>
       <button type="button" className="ql-chip ql-chip-line" aria-pressed={value === null} onClick={() => onChange(null)}>No tag</button>
     </div>
     {picking && <div className="ql-chips ql-picker" role="group" aria-label="All tags">
       {shared.tags.length ? shared.tags.map(other => <button type="button" key={other.id} className="ql-chip ql-chip-line" aria-pressed={value === other.id} onClick={() => { onChange(other.id); setPicking(false); }}>
-        <span aria-hidden="true">{tagEmoji(other.name)}</span>{other.name}
+        <Icon name={tagIcon(other.name)} size={16} />{other.name}
       </button>) : <p className="ql-hint">No tags yet. Add them in Settings.</p>}
     </div>}
     {matchedBefore && value && value === suggestions[0] && <p className="ql-hint">You’ve tagged “{name}” as {shared.tagName.get(value)} before.</p>}
@@ -266,7 +267,7 @@ function TransactionCard({ item, shared, onNext, onEdit }: { item: QuickLookTran
   const firstTag = existingTags[0] ? shared.tagName.get(existingTags[0]) : null;
   const primary = asksTag && tag ? `Yes, ${shared.tagName.get(tag)}` : "Looks right";
   return <CardFrame
-    emoji={entry.type === "transfer" ? "🔁" : firstTag ? tagEmoji(firstTag) : entry.type === "income" ? "💼" : "❓"}
+    icon={entry.type === "transfer" ? TRANSFER_ICON : firstTag ? tagIcon(firstTag) : entry.type === "income" ? INCOME_ICON : UNTAGGED_ICON}
     meta={`${when} · ${entry.type === "income" ? "to" : "paid with"} ${account}`}
     title={`${name} · ${entry.type === "income" ? "+" : ""}${money(entry.amount)}`}
     error={error} conflict={conflict}
@@ -284,7 +285,7 @@ function TransactionCard({ item, shared, onNext, onEdit }: { item: QuickLookTran
       : <div className="ql-question">
       <h3>Does this look right?</h3>
       <p className="ql-facts">
-        {existingTags.map(id => <span key={id} className="ql-chip ql-chip-static"><span aria-hidden="true">{tagEmoji(shared.tagName.get(id))}</span>{shared.tagName.get(id)}</span>)}
+        {existingTags.map(id => <span key={id} className="ql-chip ql-chip-static"><Icon name={tagIcon(shared.tagName.get(id))} size={16} />{shared.tagName.get(id)}</span>)}
         {entry.category_id && <span className="ql-chip ql-chip-static">{shared.categoryName.get(entry.category_id) ?? "Category"}</span>}
         {entry.attribution !== "personal" && <span className="ql-chip ql-chip-static">{entry.attribution === "shared" ? "Split" : "Paid back later"} · your share {money(entry.personal_amount)}</span>}
       </p>
@@ -337,7 +338,7 @@ function SmsCard({ item, shared, onNext }: { item: QuickLookSms; shared: Shared;
   });
   const account = shared.accountName.get(item.account_id) ?? "Card";
   return <CardFrame
-    emoji="💳"
+    icon="CreditCard"
     meta={`From a card text · ${account} ending ${item.last4}${item.date ? ` · ${activityDayLabel(item.date, shared.today)}` : ""}`}
     title={`${item.merchant} · ${money(item.amount)}`}
     error={error} conflict={conflict}
@@ -381,7 +382,7 @@ function DuplicateCard({ item, shared, onNext }: { item: QuickLookDuplicate; sha
   const e = item.entry;
   const account = shared.accountName.get(e.account_id) ?? "Account";
   return <CardFrame
-    emoji="👯"
+    icon="Copy"
     meta={`${activityDayLabel(e.date, shared.today)}${e.time ? `, ${clock(e.time)}` : ""} · ${account}`}
     title={`${e.description} · ${money(e.amount)}`}
     error={error} conflict={conflict}

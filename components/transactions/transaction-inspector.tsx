@@ -1,12 +1,12 @@
 "use client";
 import { useId, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
 import { ZodError } from "zod";
 import { expenseWriteSchema, manilaToday, type LedgerEntry } from "@/lib/finance/core";
 import { commitOperation } from "@/lib/finance/client";
 import type { Operation } from "@/lib/finance/contracts";
 import { reviewedAmend, writableEntry, isRevisionConflict } from "@/lib/finance/amend";
-import { tagEmoji } from "@/lib/finance/tag-emoji";
+import { Icon } from "@/components/ui/icon";
+import { tagIcon } from "@/lib/finance/tag-icon";
 type Audit = {
   id: string | number;
   before_row: Record<string, unknown> | null;
@@ -169,7 +169,7 @@ export function TransactionInspector({
     {tags.length ? tags.map(tag => {
       const selected = (draft.tag_ids ?? []).includes(tag.id);
       return <button type="button" key={tag.id} aria-pressed={selected} onClick={() => toggleTag(tag.id)}>
-        {selected ? <Check size={13} aria-hidden="true" /> : <span aria-hidden="true">{tagEmoji(tag.name)}</span>}{tag.name}
+        {selected ? <Icon name="Check" size={14} /> : <Icon name={tagIcon(tag.name)} size={14} />}{tag.name}
       </button>;
     }) : <p className="muted">Add tags in Settings.</p>}
   </div>;
@@ -185,7 +185,7 @@ export function TransactionInspector({
 
   if (creating) {
     const tagPicker = tagsAvailable ? <details className="inspector-section tag-editor">
-      <summary><span>Tags</span><span className="inspector-summary-value">{selectedTags.length ? selectedTags.slice(0, 2).map(tag => tag.name).join(", ") + (selectedTags.length > 2 ? ` +${selectedTags.length - 2}` : "") : "None"}</span><ChevronDown size={16} /></summary>
+      <summary><span>Tags</span><span className="inspector-summary-value">{selectedTags.length ? selectedTags.slice(0, 2).map(tag => tag.name).join(", ") + (selectedTags.length > 2 ? ` +${selectedTags.length - 2}` : "") : "None"}</span><Icon name="ChevronDown" size={16} /></summary>
       {tagButtons}
     </details> : <p className="muted">Tags unavailable. Existing tags will be preserved.</p>;
     const reportMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(draft.report_month)
@@ -206,7 +206,7 @@ export function TransactionInspector({
         {draft.type === "expense" && <label className="workflow-field">Category (required)<select required value={draft.category_id ?? ""} onChange={event => change("category_id", event.target.value || null)}>{categoryOptions}</select></label>}
         {tagPicker}
         <details className="inspector-section">
-          <summary><span>Dates & reporting</span><span className="inspector-summary-value">{reportMonth}{draft.bill_date || draft.paid_date ? " · Billing dates set" : ""}</span><ChevronDown size={16} /></summary>
+          <summary><span>Dates & reporting</span><span className="inspector-summary-value">{reportMonth}{draft.bill_date || draft.paid_date ? " · Billing dates set" : ""}</span><Icon name="ChevronDown" size={16} /></summary>
           <div className="inspector-section-content">
             {field("report_month", "Report month", "month")}
             <div className="inspector-field-row">{field("bill_date", "Bill date (optional)", "date")}{field("paid_date", "Paid date (optional)", "date")}</div>
@@ -224,7 +224,7 @@ export function TransactionInspector({
 
   const accountChoices = accounts.some(account => account.id === draft.account_id) ? accounts : [{ id: draft.account_id, name: "This account" }, ...accounts];
   const tagSummary = selectedTags.length
-    ? <><span aria-hidden="true">{tagEmoji(selectedTags[0].name)}</span> {selectedTags.map(tag => tag.name).join(", ")}</>
+    ? <><Icon name={tagIcon(selectedTags[0].name)} size={16} /> {selectedTags.map(tag => tag.name).join(", ")}</>
     : <span className="txe-placeholder">No tag yet</span>;
   const kind = draft.type === "expense" ? null : draft.type === "income" ? "Income" : "Transfer between your accounts";
   const linkedNote = "Installment purchases and settlements are managed in Plans.";
@@ -243,7 +243,7 @@ export function TransactionInspector({
               <input className="txe-value" value={draft.description ?? ""} maxLength={300} placeholder="Add a name" onChange={e => change("description", e.target.value)} autoComplete="off" />
             </label>
             {tagsAvailable ? <details className="txe-row txe-disclosure">
-              <summary><span className="txe-value">{tagSummary}</span><span className="txe-label">Tags<ChevronDown size={14} aria-hidden="true" /></span></summary>
+              <summary><span className="txe-value">{tagSummary}</span><span className="txe-label">Tags<Icon name="ChevronDown" size={14} /></span></summary>
               {tagButtons}
             </details> : <p className="txe-row txe-static"><span className="txe-value muted">Tags couldn’t load. Existing tags are kept.</span></p>}
             <label className="txe-row"><span className="txe-label">{draft.type === "expense" ? "Paid with" : draft.type === "income" ? "Went to" : "From"}</span>
@@ -260,7 +260,7 @@ export function TransactionInspector({
             </div>
           </div>
           <details className="txe-more">
-            <summary>More<ChevronDown size={15} aria-hidden="true" /></summary>
+            <summary>More<Icon name="ChevronDown" size={16} /></summary>
             <div className="txe-more-body">
               {draft.type === "expense" && <label className="workflow-field">Category<select required value={draft.category_id ?? ""} onChange={event => change("category_id", event.target.value || null)}>{categoryOptions}</select></label>}
               <label className="workflow-field">Counts toward

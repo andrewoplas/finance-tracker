@@ -9,14 +9,6 @@ import {PeriodPicker} from "./period-picker";
 import {activityDateLabel, activityTimeLabel} from "@/lib/finance/date-label";
 import { useRouter, useSearchParams } from "next/navigation";
 import { TransactionDialog } from "@/components/transactions/transaction-dialog";
-import {
-  ArrowDownLeft,
-  ArrowRight,
-  ArrowUpRight,
-  ChevronRight,
-  CircleHelp,
-  X,
-} from "lucide-react";
 import { minor, manilaToday, type LedgerEntry } from "@/lib/finance/core";
 import type { HistoryRow, TagLimit } from "@/lib/finance/budget";
 import { TodayView, type Upcoming } from "./today-view";
@@ -26,6 +18,7 @@ import { entryName, newestFirst } from "@/lib/finance/activity";
 import { usePublishNeedsLookCount } from "@/components/layout/needs-look-store";
 import { wrapUpHref } from "@/components/layout/nav-items";
 import { WrapUpView, type WrapUpData } from "@/components/reports/wrap-up-view";
+import { Icon } from "@/components/ui/icon";
 
 export type OverviewData = {
   netWorth?: NetWorth;
@@ -130,7 +123,7 @@ export function MonthlyOverview({
             <b>Demo</b> · Made-up numbers. Nothing is saved.
           </span>
           <Link href="/login">
-            Sign in <ArrowRight size={14} />
+            Sign in <Icon name="ArrowRight" size={14} />
           </Link>
         </div>
       )}
@@ -148,13 +141,13 @@ export function MonthlyOverview({
             aria-label="Dismiss notification"
             onClick={() => setNotice("")}
           >
-            <X size={16} />
+            <Icon name="X" size={16} />
           </button>
         </div>
       )}
       {data.error ? (
         <section className="surface unavailable" role="alert">
-          <CircleHelp />
+          <Icon name="CircleQuestionMark" size={24} />
           <h2>Your numbers couldn’t load</h2>
           <p>{data.error}</p>
           <p>We’re not showing zeros in place of your real numbers.</p>
@@ -194,7 +187,7 @@ export function MonthlyOverview({
               <div>
                 <h2>Latest</h2>
               </div>
-              <MonthlyLink loadedMonth={month} href={route("transactions")}>See all <ChevronRight size={14}/></MonthlyLink>
+              <MonthlyLink loadedMonth={month} href={route("transactions")}>See all <Icon name="ChevronRight" size={14} /></MonthlyLink>
             </div>
             {days.map(date => <div className="transaction-day" key={date}><h3>{activityDateLabel(date)}</h3><div className="transaction-group">{shown.filter(t => t.date === date).map(t => (
                 <button
@@ -204,11 +197,11 @@ export function MonthlyOverview({
                 >
                   <span className={`activity-icon ${t.type}`}>
                     {t.type === "income" ? (
-                      <ArrowDownLeft size={17} />
+                      <Icon name="ArrowDownLeft" size={18} />
                     ) : t.type === "transfer" ? (
-                      <ArrowRight size={17} />
+                      <Icon name="ArrowRight" size={18} />
                     ) : (
-                      <ArrowUpRight size={17} />
+                      <Icon name="ArrowUpRight" size={18} />
                     )}
                   </span>
                   <span className="activity-title">
@@ -232,7 +225,7 @@ export function MonthlyOverview({
                     {t.type === "income" ? "+" : t.type === "expense" ? "−" : ""}
                     {money(minor(t.amount))}
                   </strong>
-                  <ChevronRight size={15} />
+                  <Icon name="ChevronRight" size={16} />
                 </button>
               ))}</div></div>)}
             {!shown.length && <p className="empty-copy">No transactions in this view.</p>}

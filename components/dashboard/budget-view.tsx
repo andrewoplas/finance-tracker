@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MoreHorizontal } from "lucide-react";
 import { decimal, type LedgerEntry } from "@/lib/finance/core";
 import {
   budgetIdeas, budgetSummary, pesoInput,
   type HistoryRow, type TagLimit,
 } from "@/lib/finance/budget";
 import { saveRecord } from "@/lib/finance/records-client";
-import { tagEmoji } from "@/lib/finance/tag-emoji";
+import { Icon } from "@/components/ui/icon";
+import { tagIcon } from "@/lib/finance/tag-icon";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { MonthlyLink } from "./monthly-link";
 import { PeriodPicker } from "./period-picker";
@@ -116,7 +116,7 @@ export function BudgetView({
     {summary.lines.length > 0 && <ul className="bud-rows" aria-label={`${title} budgets`}>
       {summary.lines.map(line => <li key={line.tagId} className="bud-row-item">
         <div className={`bud-row bud-${line.state}`}>
-          <span className="app-em" aria-hidden="true">{tagEmoji(line.name)}</span>
+          <Icon className="app-em" name={tagIcon(line.name)} />
           <span className="bud-name">
             <MonthlyLink loadedMonth={month} href={`${base}?month=${month}&view=transactions&filter=tag:${line.tagId}`}><b>{line.name}</b></MonthlyLink>
             <small>{peso(line.spent)} of {peso(line.limit)}</small>
@@ -125,7 +125,7 @@ export function BudgetView({
           <span className="bud-words">{budgetWords(line)}</span>
           {canWrite ? <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" id={`bud-menu-${line.tagId}`} className="bud-menu" aria-label={`Change or remove the ${line.name} budget`}><MoreHorizontal size={18} aria-hidden="true" /></button>
+              <button type="button" id={`bud-menu-${line.tagId}`} className="bud-menu" aria-label={`Change or remove the ${line.name} budget`}><span className="row-menu-dots" aria-hidden="true">⋯</span></button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="app-menu" onCloseAutoFocus={event => {
               const target = focusAfterMenu.current;
@@ -159,14 +159,14 @@ export function BudgetView({
         <div className="app-card-head"><h2 id="bud-ideas-title">Ideas from your spending</h2></div>
         {ideas.ideas.length || ideas.raises.length ? <ul className="app-list">
           {ideas.ideas.map(idea => <li key={idea.tagId} className="app-item">
-            <span className="app-em" aria-hidden="true">{tagEmoji(idea.name)}</span>
+            <Icon className="app-em" name={tagIcon(idea.name)} />
             <span className="app-item-text"><b>{idea.name} has no budget</b>
               <small>{idea.thisMonth > 0 ? `You spent ${peso(idea.thisMonth)} on it ${isPast ? `in ${title}` : "this month"}` : `Nothing on it ${isPast ? `in ${title}` : "this month"} yet`}</small>
               <small className="bud-reason">{idea.basis === "typical" ? `A typical month is about ${aboutPeso(idea.typical)}` : isPast ? `Based on ${title}` : "Based on this month so far"}</small></span>
             {canWrite && <button type="button" className="ql-btn bud-idea-btn" disabled={busy} onClick={() => save(idea.tagId, decimal(idea.suggested))}>Set {peso(idea.suggested)}</button>}
           </li>)}
           {ideas.raises.map(raise => <li key={raise.tagId} className="app-item">
-            <span className="app-em" aria-hidden="true">{tagEmoji(raise.name)}</span>
+            <Icon className="app-em" name={tagIcon(raise.name)} />
             <span className="app-item-text"><b>{raise.name} goes over most months</b>
               <small>Over budget in {raise.overMonths} of the last 3 months</small>
               <small className="bud-reason">A typical month is about {aboutPeso(raise.typical)}</small></span>
@@ -249,7 +249,7 @@ function NewBudget({ tags, busy, onSave, onCancel, base }: {
     <div className="bud-new-fields">
       <label className="bud-field"><span>Tag</span>
         <select value={tagId} onChange={event => setTagId(event.target.value)}>
-          {tags.map(tag => <option key={tag.id} value={tag.id}>{tagEmoji(tag.name)} {tag.name}</option>)}
+          {tags.map(tag => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
         </select>
       </label>
       <label className="bud-field"><span>Each month</span>

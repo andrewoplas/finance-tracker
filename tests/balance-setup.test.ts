@@ -43,7 +43,7 @@ test('balance words: cards say owed, unknown stays unknown', () => {
   assert.equal(balanceWords('48250.75', 'bank', peso), '₱48250.75');
   assert.equal(balanceWords('-20', 'cash', peso), '−₱20.00');
   assert.equal(balanceWords(null, 'bank', peso), null);
-  assert.deepEqual(accountKind('savings'), { emoji: '🐖', label: 'savings' });
+  assert.deepEqual(accountKind('savings'), { icon: 'Plant', label: 'savings' });
 });
 
 test('save results are reported plainly, including partial success', () => {

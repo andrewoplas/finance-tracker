@@ -2,9 +2,9 @@
 
 import { SettingsHeading } from "./settings-heading";
 import { useState } from "react";
-import { Download } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { manilaToday, monthOnly } from "@/lib/finance/core";
+import { Icon } from "@/components/ui/icon";
 
 type ExportRow = {
   date: string;
@@ -60,7 +60,7 @@ export function TransactionExport({ userId }: { userId: string }) {
     <SettingsHeading icon="export" id="export-title" title="Export transactions" description="Download a CSV of your transactions for a report month." />
     <form className="settings-export-form" onSubmit={download}>
       <label className="workflow-field">Report month<input type="month" value={month} onChange={event => setMonth(event.target.value)} required disabled={busy} /></label>
-      <button className="solid-button" type="submit" disabled={busy || !monthOnly.safeParse(month).success}><Download size={16} aria-hidden="true" />{busy ? "Preparing…" : "Download CSV"}</button>
+      <button className="solid-button" type="submit" disabled={busy || !monthOnly.safeParse(month).success}><Icon name="ArrowDownToLine" size={16} />{busy ? "Preparing…" : "Download CSV"}</button>
     </form>
     {message && <p className="muted" role="status">{message}</p>}
   </section>;

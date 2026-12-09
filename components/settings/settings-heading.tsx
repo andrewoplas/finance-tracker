@@ -1,7 +1,10 @@
-import { Bot, Download, KeyRound, MessageSquare, Palette, Shapes, Tags, UserRound, WalletCards } from 'lucide-react';
+import { Icon, type IconName } from '@/components/ui/icon';
 import type { ReactNode } from 'react';
 
-const icons = { assistant: Bot, export: Download, keys: KeyRound, sms: MessageSquare, appearance: Palette, categories: Shapes, tags: Tags, profile: UserRound, accounts: WalletCards };
+const icons = {
+  assistant: 'Sparkles', export: 'ArrowDownToLine', keys: 'Lock', sms: 'MessageSquare', appearance: 'Moon',
+  categories: 'LayoutGrid', tags: 'Tag', profile: 'CircleUser', accounts: 'Wallet',
+} satisfies Record<string, IconName>;
 
 export function SettingsHeading({ icon, title, description, id, badge }: {
   icon: keyof typeof icons;
@@ -10,9 +13,8 @@ export function SettingsHeading({ icon, title, description, id, badge }: {
   id?: string;
   badge?: string;
 }) {
-  const Icon = icons[icon];
   return <header className="settings-card-heading">
-    <span className="settings-icon"><Icon size={20} aria-hidden="true" /></span>
+    <Icon className="settings-icon" name={icons[icon]} size={20} />
     <div><div className="settings-title-row"><h2 id={id}>{title}</h2>{badge && <span className="settings-badge">{badge}</span>}</div><p className="muted">{description}</p></div>
   </header>;
 }

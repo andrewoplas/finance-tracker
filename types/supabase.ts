@@ -1135,6 +1135,56 @@ export type Database = {
           },
         ]
       }
+      spending_links: {
+        Row: {
+          id: string
+          user_id: string
+          label: string
+          token_hash: string
+          created_at: string
+          revoked_at: string | null
+          minute_start: string
+          minute_count: number
+          day_start: string
+          day_count: number
+          last_used_at: string | null
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          label: string
+          token_hash: string
+          created_at?: string
+          revoked_at?: string | null
+          minute_start?: string
+          minute_count?: number
+          day_start?: string
+          day_count?: number
+          last_used_at?: string | null
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          label?: string
+          token_hash?: string
+          created_at?: string
+          revoked_at?: string | null
+          minute_start?: string
+          minute_count?: number
+          day_start?: string
+          day_count?: number
+          last_used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "spending_links_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tag_budgets: {
         Row: {
           id: string
@@ -1503,9 +1553,11 @@ export type Database = {
       manage_api_key: { Args: { p_action: string; p_values?: Json }; Returns: Json }
       manage_card_sms_credential: { Args: { p_action: string; p_values?: Json }; Returns: Json }
       manage_quick_log_credential: { Args: { p_action: string; p_values?: Json }; Returns: Json }
+      manage_spending_link: { Args: { p_action: string; p_values?: Json }; Returns: Json }
       preview_quick_log: { Args: { p_text: string; p_date?: string }; Returns: Json }
       review_card_sms: { Args: { p_id: string; p_revision: number; p_action: string; p_values?: Json }; Returns: Json }
       review_quick_log: { Args: { p_id: string; p_revision: number; p_action: string; p_confirm_distinct?: boolean }; Returns: Json }
+      spending_link_month_expenses: { Args: { p_token: string }; Returns: Json }
       submit_card_sms: { Args: { p_token: string; p_request_id: string; p_sms: string; p_received_at: string }; Returns: Json }
       submit_quick_log: { Args: { p_token: string; p_request_id: string; p_text: string; p_action: string; p_date?: string; p_digest?: string }; Returns: Json }
       validate_workflow_entry: { Args: { entry: Json; actor: string }; Returns: undefined }

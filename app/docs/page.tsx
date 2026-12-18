@@ -11,6 +11,7 @@ const topics = [
   ['connect', 'Connect Grok Bot'],
   ['tools', 'Use the finance tools'],
   ['rest', 'Call the REST API'],
+  ['spending', 'Share this month’s spending'],
   ['workspace', 'Use the app'],
 ] as const
 
@@ -39,6 +40,17 @@ const incomeExample = JSON.stringify({
     }],
   },
 }, null, 2)
+
+const spendingExample = String.raw`GET https://finance.andrewoplas.com/api/v1/spending/<your-link-token>
+
+{
+  "month": "2026-12",
+  "through": "2026-12-18",
+  "expenses": "12345.60",
+  "count": 42,
+  "currency": "PHP",
+  "formatted": "₱12,345.60"
+}`
 
 export default function DocsPage() {
   return (
@@ -99,6 +111,16 @@ export default function DocsPage() {
                 <li><strong>429 · Rate limit.</strong> Wait for the interval in the Retry-After header before trying again.</li>
               </ul>
             </details>
+          </section>
+          <section id="spending">
+            <h2>Share this month’s spending</h2>
+            <p>A spending link returns how much you have spent this month so far, with no API key. Use it in a Home Screen widget, a shortcut or a dashboard. Anyone with the link sees this month’s total and how many expenses make it up, nothing else, so keep it private.</p>
+            <ol className="list-decimal space-y-3 pl-5 marker:font-semibold">
+              <li>Open <Link href="/dashboard/settings?tab=connections#spending-link" prefetch={false}>Settings → Connections → Spending link</Link>, name the link and choose <strong>Create link</strong>.</li>
+              <li>Copy the link when it appears. It is shown only once. If the link may have leaked, revoke it in Settings and create a new one.</li>
+            </ol>
+            <pre className="overflow-x-auto rounded-xl border bg-muted p-4 text-sm" tabIndex={0} aria-label="Example spending link response"><code>{spendingExample}</code></pre>
+            <p>The total counts this month’s expenses up to today in Manila time, the same way the monthly report counts spending: reversed entries and collections are left out, and installments billed this month count by their bill. Add <code>?format=text</code> to get only the amount, such as <code>₱12,345.60</code>. A link allows 60 requests a minute and 2,000 a day.</p>
           </section>
           <section id="workspace">
             <h2>Use the app</h2>

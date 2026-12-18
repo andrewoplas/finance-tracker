@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 const icons = {
   assistant: 'Sparkles', export: 'ArrowDownToLine', keys: 'Lock', sms: 'MessageSquare', appearance: 'Moon',
-  categories: 'LayoutGrid', tags: 'Tag', profile: 'CircleUser', accounts: 'Wallet',
+  categories: 'LayoutGrid', link: 'Globe', tags: 'Tag', profile: 'CircleUser', accounts: 'Wallet',
 } satisfies Record<string, IconName>;
 
 export function SettingsHeading({ icon, title, description, id, badge }: {

@@ -3,6 +3,7 @@ import { TransactionExport } from "@/components/settings/transaction-export";
 import { PageHeading } from "@/components/layout/page-heading";
 import { QuickLogWorkspace } from '@/components/sms/quick-log-workspace';
 import { ApiKeyWorkspace } from '@/components/settings/api-key-workspace';
+import { SpendingLinkWorkspace } from '@/components/settings/spending-link-workspace';
 import { SmsWorkspace } from "@/components/sms/sms-workspace"
 import { TagManager } from "@/components/settings/tag-manager"
 import { createClient } from '@/lib/supabase/server'
@@ -34,6 +35,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       {tab === 'connections' && <section id="connections" className="settings-group" aria-labelledby="connections-title">
         <div className="settings-group-heading"><h2 id="connections-title">Connections</h2><p>Connect a shortcut or an assistant. Each connection uses its own key.</p></div>
         <div id="api-keys" className="surface"><ApiKeyWorkspace /></div>
+        <div id="spending-link" className="surface"><SpendingLinkWorkspace /></div>
         <div id="transaction-api" className="surface"><SmsWorkspace /></div>
         <details className="surface settings-older">
           <summary>Older keys</summary>

@@ -1,6 +1,6 @@
 import { isReportYear, loadYearReport } from "@/lib/finance/year-report";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import {
   MonthlyOverview,
   type OverviewData,
@@ -76,6 +76,81 @@ async function spendingHistory(db: Db, userId: string, month: string, currentMon
   }
 }
 
+type DashboardRpcRow = {
+  id: string;
+  revision: number;
+  account_id: string;
+  tag_ids: string[] | null;
+  category_id: string | null;
+  wallet_id: string | null;
+  type: string;
+  amount: string;
+  description: string | null;
+  date: string;
+  time: string | null;
+  bill_date: string | null;
+  paid_date: string | null;
+  report_month: string;
+  to_account_id: string | null;
+  attribution: string;
+  personal_amount: string;
+  review_status: string;
+};
+
+type DashboardRpcPayload = {
+  transactions: DashboardRpcRow[];
+  tx_overflow: boolean;
+  collection_ids: string[];
+  billing_plan_tx_ids: string[];
+  installment_entries: LedgerEntry[];
+  inst_overflow: boolean;
+  categories: { id: string; name: string; type: "income" | "expense" }[];
+  tag_budgets: { tag_id: string; amount: string }[];
+  tags: { id: string; name: string }[];
+  accounts: { id: string; name: string; balance: number | string | null; opening_balance: number | string | null; is_archived: boolean | null }[];
+  upcoming_recurring: { id: string; description: string | null; amount: string; next_date: string; type: string }[];
+  upcoming_installments: { id: string; due_date: string; remaining: string }[];
+  needs_look: number;
+  display_name: string | null;
+  spending_history: number[] | null;
+  ideas_history: HistoryRow[] | null;
+};
+
+const isMissingRpc = (error: { code?: string } | null | undefined) =>
+  !!error && (error.code === "PGRST202" || error.code === "42883");
+
+function parseLedgerRow(t: {
+  id: string; revision: number; account_id: string; tag_ids: string[] | null; category_id: string | null;
+  wallet_id: string | null; type: string; amount: number | string; description: string | null; date: string;
+  time: string | null; bill_date: string | null; paid_date: string | null; report_month: string;
+  to_account_id: string | null; attribution: string; personal_amount: number | string; review_status: string;
+}): LedgerEntry {
+  return {
+    ...entrySchema.parse({
+      account_id: t.account_id,
+      tag_ids: t.tag_ids ?? undefined,
+      category_id: t.category_id,
+      wallet_id: t.wallet_id,
+      type: t.type,
+      amount: String(t.amount),
+      description: t.description || "Transaction",
+      date: t.date,
+      time: t.time ?? null,
+      bill_date: t.bill_date,
+      paid_date: t.paid_date,
+      report_month: t.report_month,
+      to_account_id: t.to_account_id,
+      attribution: t.attribution,
+      personal_amount: String(t.personal_amount),
+      review_status: t.review_status,
+    }),
+    // Kept empty when there's no name, so an edit never saves the placeholder.
+    description: t.description ?? "",
+    id: t.id,
+    revision: t.revision,
+  } as LedgerEntry;
+}
+
 export default async function DashboardPage({
   searchParams,
 }: {
@@ -102,12 +177,80 @@ export default async function DashboardPage({
   data.today = manilaToday();
   try {
     const db = await createClient();
-    const {
-      data: { user },
-    } = await db.auth.getUser();
+    const user = await getAuthUser(db);
     if (!user) throw new Error("Sign in to load your overview.");
     if (year) {
-      const [categories, accounts, rows, recent, tags] = await Promise.all([
+      // Fast single-round-trip RPC path: returns month rows once and aggregates
+    // 3-month pace & budget-idea histories in SQL. Falls back to individual
+    // queries if the migration hasn't been applied yet.
+    const rpcView = todayView ? "overview" : budgetView ? "analysis" : "transactions";
+    const rpc = await db.rpc("dashboard_month_payload", {
+      p_month: month,
+      p_today: data.today!,
+      p_view: rpcView,
+    });
+    if (!rpc.error && rpc.data && typeof rpc.data === "object") {
+      const p = rpc.data as unknown as DashboardRpcPayload;
+      if (p.tx_overflow || p.inst_overflow)
+        throw new Error(
+          "This month has too many transactions to show here, so we’re not showing partial totals.",
+        );
+      if (p.accounts.length > 1000)
+        throw new Error("Too many accounts to show here, so we’re not showing a partial net worth.");
+      const parsedEntries = p.transactions.map(parseLedgerRow);
+      const collectionIds = new Set(p.collection_ids ?? []);
+      const billingPlanIds = new Set(p.billing_plan_tx_ids ?? []);
+      data.entries = parsedEntries;
+      data.reportEntries = [
+        ...parsedEntries
+          .filter((e) => !billingPlanIds.has(e.id))
+          .map((e) => ({
+            ...e,
+            report_kind: (collectionIds.has(e.id) ? "collection" : "transaction") as LedgerEntry["report_kind"],
+          })),
+        ...(p.installment_entries ?? []),
+      ];
+      data.transactionCategories = p.categories;
+      data.categories = p.categories.filter(c => c.type === "expense").map((c) => ({ ...c, amount: decimal(0) }));
+      data.tagBudgets = p.tag_budgets.length > 500 ? [] : p.tag_budgets;
+      data.budgetsStatus = "ok";
+      data.budgetLoaded = budgetView;
+      data.ideasHistory = budgetView ? (p.ideas_history ?? []) : null;
+      data.ideaMonths = ideaMonths;
+      data.accounts = p.accounts.map(({ id, name }) => ({ id, name }));
+      data.netWorth = netWorth(p.accounts.map((account) => ({ ...withVerifiedBalance(account), is_archived: !!account.is_archived })));
+      data.needsLook = p.needs_look ?? 0;
+      data.tags = p.tags.length > 500 ? [] : p.tags;
+      data.tagsAvailable = p.tags.length <= 500;
+      data.todayLoaded = todayView;
+      data.displayName = p.display_name?.trim().split(/\s+/)[0] || null;
+      data.spendingHistory = todayView && month <= data.today!.slice(0, 7) ? p.spending_history : null;
+      data.upcoming = [
+        ...(p.upcoming_recurring ?? []).map((c) => ({
+          id: c.id,
+          description: c.description || "Scheduled item",
+          amount: String(c.amount),
+          next_date: c.next_date,
+          type: c.type,
+        })),
+        ...(p.upcoming_installments ?? []).flatMap((item) => item.id && item.due_date ? [{
+          id: item.id,
+          description: "Card installment",
+          amount: String(item.remaining),
+          next_date: item.due_date,
+          type: "expense",
+          kind: "installment" as const,
+        }] : []),
+      ]
+        .sort((a, b) => a.next_date.localeCompare(b.next_date))
+        .slice(0, 4);
+      if (!data.tagsAvailable) data.partial = "Tags could not load. Please try again shortly.";
+      return <MonthlyOverview year={year} key={year ?? month} view={["overview", "transactions", "analysis", "reflection"].includes(query.view ?? "") ? query.view : "overview"} month={month} data={data} />;
+    }
+    if (rpc.error && !isMissingRpc(rpc.error))
+      throw new Error("Your transactions couldn’t load. Please try again in a moment.");
+
+    const [categories, accounts, rows, recent, tags] = await Promise.all([
         db.from("categories").select("id,name,type").eq("user_id", user.id),
         db.from("accounts").select("id,name").eq("user_id", user.id).limit(1001),
         loadYearReport(async offset => {
@@ -131,6 +274,76 @@ export default async function DashboardPage({
       data.accounts = accounts.data.map(({ id, name }) => ({ id, name }));
       return <MonthlyOverview key={year} year={year} month={month} data={data} />;
     }
+
+    // Fast single-round-trip RPC path: returns month rows once and aggregates
+    // 3-month pace & budget-idea histories in SQL. Falls back to individual
+    // queries if the migration hasn't been applied yet.
+    const rpcView = todayView ? "overview" : budgetView ? "analysis" : "transactions";
+    const rpc = await db.rpc("dashboard_month_payload", {
+      p_month: month,
+      p_today: data.today!,
+      p_view: rpcView,
+    });
+    if (!rpc.error && rpc.data && typeof rpc.data === "object") {
+      const p = rpc.data as unknown as DashboardRpcPayload;
+      if (p.tx_overflow || p.inst_overflow)
+        throw new Error(
+          "This month has too many transactions to show here, so we’re not showing partial totals.",
+        );
+      if (p.accounts.length > 1000)
+        throw new Error("Too many accounts to show here, so we’re not showing a partial net worth.");
+      const parsedEntries = p.transactions.map(parseLedgerRow);
+      const collectionIds = new Set(p.collection_ids ?? []);
+      const billingPlanIds = new Set(p.billing_plan_tx_ids ?? []);
+      data.entries = parsedEntries;
+      data.reportEntries = [
+        ...parsedEntries
+          .filter((e) => !billingPlanIds.has(e.id))
+          .map((e) => ({
+            ...e,
+            report_kind: (collectionIds.has(e.id) ? "collection" : "transaction") as LedgerEntry["report_kind"],
+          })),
+        ...(p.installment_entries ?? []),
+      ];
+      data.transactionCategories = p.categories;
+      data.categories = p.categories.filter(c => c.type === "expense").map((c) => ({ ...c, amount: decimal(0) }));
+      data.tagBudgets = p.tag_budgets.length > 500 ? [] : p.tag_budgets;
+      data.budgetsStatus = "ok";
+      data.budgetLoaded = budgetView;
+      data.ideasHistory = budgetView ? (p.ideas_history ?? []) : null;
+      data.ideaMonths = ideaMonths;
+      data.accounts = p.accounts.map(({ id, name }) => ({ id, name }));
+      data.netWorth = netWorth(p.accounts.map((account) => ({ ...withVerifiedBalance(account), is_archived: !!account.is_archived })));
+      data.needsLook = p.needs_look ?? 0;
+      data.tags = p.tags.length > 500 ? [] : p.tags;
+      data.tagsAvailable = p.tags.length <= 500;
+      data.todayLoaded = todayView;
+      data.displayName = p.display_name?.trim().split(/\s+/)[0] || null;
+      data.spendingHistory = todayView && month <= data.today!.slice(0, 7) ? p.spending_history : null;
+      data.upcoming = [
+        ...(p.upcoming_recurring ?? []).map((c) => ({
+          id: c.id,
+          description: c.description || "Scheduled item",
+          amount: String(c.amount),
+          next_date: c.next_date,
+          type: c.type,
+        })),
+        ...(p.upcoming_installments ?? []).flatMap((item) => item.id && item.due_date ? [{
+          id: item.id,
+          description: "Card installment",
+          amount: String(item.remaining),
+          next_date: item.due_date,
+          type: "expense",
+          kind: "installment" as const,
+        }] : []),
+      ]
+        .sort((a, b) => a.next_date.localeCompare(b.next_date))
+        .slice(0, 4);
+      if (!data.tagsAvailable) data.partial = "Tags could not load. Please try again shortly.";
+      return <MonthlyOverview year={year} key={year ?? month} view={["overview", "transactions", "analysis", "reflection"].includes(query.view ?? "") ? query.view : "overview"} month={month} data={data} />;
+    }
+    if (rpc.error && !isMissingRpc(rpc.error))
+      throw new Error("Your transactions couldn’t load. Please try again in a moment.");
 
     const [
       transactions,
@@ -212,30 +425,7 @@ export default async function DashboardPage({
         "This month has too many transactions to show here, so we’re not showing partial totals.",
       );
     if (accounts.data.length > 1000) throw new Error("Too many accounts to show here, so we’re not showing a partial net worth.");
-    data.entries = transactions.rows.map((t) => ({
-      ...entrySchema.parse({
-        account_id: t.account_id,
-        tag_ids: t.tag_ids,
-        category_id: t.category_id,
-        wallet_id: t.wallet_id,
-        type: t.type,
-        amount: String(t.amount),
-        description: t.description || "Transaction",
-        date: t.date,
-        time: t.time ?? null,
-        bill_date: t.bill_date,
-        paid_date: t.paid_date,
-        report_month: t.report_month,
-        to_account_id: t.to_account_id,
-        attribution: t.attribution,
-        personal_amount: String(t.personal_amount),
-        review_status: t.review_status,
-      }),
-      // Kept empty when there's no name, so an edit never saves the placeholder.
-      description: t.description ?? "",
-      id: t.id,
-      revision: t.revision,
-    })) as LedgerEntry[];
+    data.entries = transactions.rows.map(parseLedgerRow);
     data.transactionCategories = categories.data;
     data.categories = categories.data.filter(c => c.type === "expense").map((c) => ({ ...c, amount: decimal(0) }));
     // Tag budgets fail soft to "no budgets"; the Budget page explains a missing table.

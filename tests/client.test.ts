@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { commitOperation } from "../lib/finance/client";
 import type { Operation } from "../lib/finance/contracts";
-test("browser retry keeps the idempotency key and stores no raw financial payload", async () => {
+test("browser retry keeps the idempotency key, skips redundant preview POST, and stores no raw financial payload", async () => {
   const originalFetch = globalThis.fetch;
   const originalStorage = Object.getOwnPropertyDescriptor(
     globalThis,
@@ -10,6 +11,8 @@ test("browser retry keeps the idempotency key and stores no raw financial payloa
   );
   const storage = new Map<string, string>();
   const ids: string[] = [];
+  const urls: string[] = [];
+  const digests: string[] = [];
   let fail = true;
   Object.defineProperty(globalThis, "sessionStorage", {
     configurable: true,
@@ -20,9 +23,10 @@ test("browser retry keeps the idempotency key and stores no raw financial payloa
     },
   });
   globalThis.fetch = async (input, init) => {
+    urls.push(String(input));
     const payload = JSON.parse(String(init?.body));
-    if (String(input).endsWith("preview"))
-      return Response.json({ digest: "test-digest" });
+    const headers = new Headers(init?.headers);
+    digests.push(headers.get("x-finance-preview") ?? "");
     ids.push(payload.request_id);
     if (fail) {
       fail = false;
@@ -39,6 +43,9 @@ test("browser retry keeps the idempotency key and stores no raw financial payloa
     observed_balance: "1000",
     reason: "Synthetic statement",
   };
+  const expectedDigest = createHash("sha256")
+    .update(JSON.stringify(operation))
+    .digest("hex");
   try {
     assert.ok((await commitOperation(operation)).error);
     assert.equal(storage.size, 1);
@@ -49,6 +56,12 @@ test("browser retry keeps the idempotency key and stores no raw financial payloa
     assert.equal(storage.size, 0);
     assert.equal((await commitOperation(operation)).error, null);
     assert.notEqual(ids[1], ids[2]);
+    assert.deepEqual(urls, [
+      "/api/finance/commit",
+      "/api/finance/commit",
+      "/api/finance/commit",
+    ]);
+    assert.deepEqual(digests, [expectedDigest, expectedDigest, expectedDigest]);
   } finally {
     globalThis.fetch = originalFetch;
     if (originalStorage)

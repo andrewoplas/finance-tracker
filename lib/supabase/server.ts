@@ -27,3 +27,19 @@ export async function createClient() {
     }
   )
 }
+
+export type AuthUser = { id: string; email?: string }
+
+/** Verifies the signed-in session via JWT claims (local JWKS check when
+ * asymmetric keys are enabled, avoiding a live /auth/v1/user round-trip). */
+export async function getAuthUser(
+  db?: Awaited<ReturnType<typeof createClient>>,
+): Promise<AuthUser | null> {
+  const client = db ?? (await createClient())
+  const { data, error } = await client.auth.getClaims()
+  if (error || !data?.claims?.sub) return null
+  return {
+    id: data.claims.sub,
+    email: typeof data.claims.email === 'string' ? data.claims.email : undefined,
+  }
+}

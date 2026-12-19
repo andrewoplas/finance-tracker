@@ -6,7 +6,7 @@ import { ApiKeyWorkspace } from '@/components/settings/api-key-workspace';
 import { SpendingLinkWorkspace } from '@/components/settings/spending-link-workspace';
 import { SmsWorkspace } from "@/components/sms/sms-workspace"
 import { TagManager } from "@/components/settings/tag-manager"
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { ThemePicker } from '@/components/theme-picker'
 import { CategoryManager } from '@/components/settings/category-manager'
 import { ProfileSettings } from '@/components/settings/profile-settings'
@@ -19,8 +19,7 @@ import { Icon } from '@/components/ui/icon'
 /** Settings in four tabs (?tab=profile|tags|connections|data); each tab loads only what it shows. */
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const tab: SettingsTab = parseSettingsTab((await searchParams).tab)
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getAuthUser()
   if (!user) redirect('/login')
 
   return (

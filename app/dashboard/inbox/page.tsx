@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getAuthUser } from '@/lib/supabase/server';
 import { manilaToday } from '@/lib/finance/core';
 import { loadQuickLook, type QuickLookData } from '@/lib/finance/quick-look-server';
 import { QuickLook } from '@/components/review/quick-look';
@@ -8,7 +8,7 @@ import { QuickLook } from '@/components/review/quick-look';
  * and possible quick-log repeats). Connection setup lives in Settings → Connections. */
 export default async function QuickLookPage() {
   const db = await createClient();
-  const { data: { user } } = await db.auth.getUser();
+  const user = await getAuthUser(db);
   if (!user) redirect('/login');
   let data: QuickLookData | null = null, problem = '';
   try {

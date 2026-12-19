@@ -1,6 +1,6 @@
 import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getAuthUser } from '@/lib/supabase/server';
 import { handleReflection, matchesReflectionKey } from '@/lib/finance/reflections';
 import { reflectionStore } from '@/lib/finance/reflection-store';
 import { json } from '@/lib/finance/sms/http';
@@ -23,7 +23,7 @@ async function run(request: Request, context: { params: Promise<{ month: string 
     }
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) { logConfigError('reflections'); return json({ error: 'Database not configured' }, 503); }
     const db = await createClient();
-    const { data: { user } } = await db.auth.getUser();
+    const user = await getAuthUser(db);
     return user ? reflectionStore(db, user.id) : json({ error: 'unauthorized' }, 401);
   });
 }

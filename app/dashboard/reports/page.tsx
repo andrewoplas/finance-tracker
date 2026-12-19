@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { manilaToday, monthOnly, monthlyReport, type LedgerEntry } from "@/lib/finance/core";
-import { looseEnds, sixMonths, whereItWent } from "@/lib/finance/wrap-up";
+import { looseEnds, sixMonths, whereItWent, type WhereItWent } from "@/lib/finance/wrap-up";
 import { WrapUpView } from "@/components/reports/wrap-up-view";
 import { PeriodPicker } from "@/components/dashboard/period-picker";
 import { loadAllPages } from "@/lib/finance/paged";
@@ -11,6 +11,21 @@ import { shiftMonth } from "@/lib/finance/monthly-navigation";
 /** Six months of report rows above which no totals are shown (rather than partial ones). */
 const ROW_CEILING = 20000;
 
+type WrapUpRpcPayload = {
+  reports: ReturnType<typeof monthlyReport>[];
+  where: WhereItWent[] | null;
+  notes: string;
+  loose: {
+    pending_in_month: number | null;
+    waiting_texts: number | null;
+    unset_balances: number | null;
+    overdue_bills: number | null;
+  };
+};
+
+const isMissingRpc = (error: { code?: string } | null | undefined) =>
+  !!error && (error.code === "PGRST202" || error.code === "42883");
+
 /** Month wrap-up (URL kept as /dashboard/reports?month=YYYY-MM). */
 export default async function WrapUpPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   const query = await searchParams;
@@ -18,8 +33,37 @@ export default async function WrapUpPage({ searchParams }: { searchParams: Promi
   const month = monthOnly.safeParse(query.month).success ? query.month! : today.slice(0, 7);
   const months = sixMonths(month);
   const db = await createClient();
-  const { data: { user } } = await db.auth.getUser();
+  const user = await getAuthUser(db);
   if (!user) redirect("/login");
+
+  // Fast single-round-trip RPC path: aggregates 6 months of totals and the active
+  // month's top tags in SQL. Falls back to paged queries if the migration isn't applied.
+  const rpc = await db.rpc("wrap_up_summary", { p_month: month, p_today: today });
+  if (!rpc.error && rpc.data && typeof rpc.data === "object") {
+    const p = rpc.data as unknown as WrapUpRpcPayload;
+    return <WrapUpView data={{
+      month, today,
+      reports: p.reports,
+      where: p.where,
+      loose: looseEnds({
+        month, today,
+        pendingInMonth: p.loose.pending_in_month,
+        waitingTexts: p.loose.waiting_texts,
+        unsetBalances: p.loose.unset_balances,
+        overdueBills: p.loose.overdue_bills,
+      }),
+      notes: p.notes ?? "",
+      notesUnavailable: false,
+    }} />;
+  }
+  if (rpc.error && !isMissingRpc(rpc.error)) return <div className="wrap">
+    <div className="wrap-top"><p className="today-hi">Month wrap-up</p><PeriodPicker month={month} /></div>
+    <section className="app-card wrap-error" role="alert">
+      <h2>Your wrap-up couldn’t load</h2>
+      <p>We’re not showing zeros in place of your real numbers.</p>
+      <a className="txe-btn txe-btn-ink" href={`/dashboard/reports?month=${month}`}>Try again</a>
+    </section>
+  </div>;
   const [rows, tags, reflection, pending, quickInbox, smsInbox, unset, overdue] = await Promise.all([
     // Only the fields the totals and "Where it went" need, in pages of 1,000 (the API's
     // per-request cap) with a stable order, so no row is silently left out.

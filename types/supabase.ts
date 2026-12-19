@@ -1485,6 +1485,9 @@ export type Database = {
           user_id: string | null
           report_month: string | null
           entry: Json | null
+          entry_id: string | null
+          entry_type: string | null
+          report_kind: string | null
         }
         Relationships: []
       }
@@ -1548,6 +1551,7 @@ export type Database = {
       api_request: { Args: { p_key: string; p_action: string; p_args?: Json }; Returns: Json }
       checkpoint_ai_sms: { Args: { p_token: string; p_request_id: string; p_hash: string; p_lease: string; p_action: string; p_state?: Json }; Returns: Json }
       commit_financial_operation: { Args: { request_id: string; operation: Json }; Returns: Json }
+      dashboard_month_payload: { Args: { p_month: string; p_today: string; p_view?: string }; Returns: Json }
       finance_amount: { Args: { value: string; zero_ok?: boolean; signed_ok?: boolean }; Returns: number }
       finance_shift_date: { Args: { value: string; months: number }; Returns: string }
       manage_api_key: { Args: { p_action: string; p_values?: Json }; Returns: Json }
@@ -1561,6 +1565,7 @@ export type Database = {
       submit_card_sms: { Args: { p_token: string; p_request_id: string; p_sms: string; p_received_at: string }; Returns: Json }
       submit_quick_log: { Args: { p_token: string; p_request_id: string; p_text: string; p_action: string; p_date?: string; p_digest?: string }; Returns: Json }
       validate_workflow_entry: { Args: { entry: Json; actor: string }; Returns: undefined }
+      wrap_up_summary: { Args: { p_month: string; p_today: string }; Returns: Json }
     }
     Enums: { [_ in never]: never }
     CompositeTypes: { [_ in never]: never }

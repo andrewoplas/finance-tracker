@@ -23,11 +23,10 @@ export async function commitOperation(
       "SHA-256",
       new TextEncoder().encode(signature),
     );
-    const storageKey =
-      "finance-request:" +
-      Array.from(new Uint8Array(bytes), (n) =>
-        n.toString(16).padStart(2, "0"),
-      ).join("");
+    const digest = Array.from(new Uint8Array(bytes), (n) =>
+      n.toString(16).padStart(2, "0"),
+    ).join("");
+    const storageKey = "finance-request:" + digest;
     let stored: string | null = null;
     try {
       stored = sessionStorage.getItem(storageKey);
@@ -42,18 +41,13 @@ export async function commitOperation(
       /* memory retry fallback */
     }
     const payload = JSON.stringify({ request_id, operation });
-    const preview = await fetch("/api/finance/preview", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: payload,
-    });
-    const p = await preview.json();
-    if (!preview.ok) throw new Error(p.error ?? "Preview rejected");
+    // The canonical operation digest matches /api/finance/preview's SHA-256,
+    // so browser commits verify in one round-trip without a redundant preview POST.
     const response = await fetch("/api/finance/commit", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-finance-preview": p.digest,
+        "x-finance-preview": digest,
       },
       body: payload,
     });

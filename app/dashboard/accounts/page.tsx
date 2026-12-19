@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { manilaToday, monthOnly } from '@/lib/finance/core'
 import { netWorth } from '@/lib/finance/net-worth'
 import { cardMonths } from '@/lib/finance/balance-setup'
@@ -12,7 +12,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
   const today = manilaToday()
   const month = monthOnly.safeParse(query.month).success ? query.month! : today.slice(0, 7)
   const db = await createClient()
-  const { data: { user } } = await db.auth.getUser()
+  const user = await getAuthUser(db)
   if (!user) redirect('/login')
 
   // Both in parallel: the month's report rows (narrow fields) feed "This month on your cards".

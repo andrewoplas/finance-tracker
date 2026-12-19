@@ -1,5 +1,5 @@
 import { withVerifiedBalance } from "@/lib/finance/balances";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { financialOperation } from "@/lib/finance/operation-service";
 import {
   manilaToday,
@@ -40,9 +40,7 @@ async function handleGet(
     return json({ error: "Database not configured" }, 503);
   }
   const db = await createClient();
-  const {
-    data: { user },
-  } = await db.auth.getUser();
+  const user = await getAuthUser(db);
   if (!user) return json({ error: "Unauthorized" }, 401);
   const { action } = await context.params;
   const url = new URL(request.url);
@@ -190,9 +188,7 @@ export async function POST(
   if (origin && origin !== new URL(request.url).origin)
     return json({ error: "Origin rejected" }, 403);
   const db = await createClient();
-  const {
-    data: { user },
-  } = await db.auth.getUser();
+  const user = await getAuthUser(db);
   if (!user) return json({ error: "Unauthorized" }, 401);
   const { action } = await context.params;
   if (!["preview", "commit", "retro"].includes(action))

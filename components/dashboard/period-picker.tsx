@@ -74,7 +74,7 @@ export function PeriodPicker({ month, selectedYear, allowYear = false }: { month
 
   return <div className="month-navigation">
     <div className="month-switch" aria-busy={pending}>
-      {validPeriod(previous) && <MonthLink eager={!selectedYear} href={href(previous)}
+      {validPeriod(previous) && <MonthLink href={href(previous)}
         aria-label={selectedYear ? "Previous year" : "Previous month"} aria-disabled={pending}
         onNavigate={event => { event.preventDefault(); navigate(previous, false); }}>
         <Icon name="ChevronLeft" size={18} />
@@ -107,7 +107,7 @@ export function PeriodPicker({ month, selectedYear, allowYear = false }: { month
           </div>
         </DrawerContent>
       </Drawer>
-      {validPeriod(next) && <MonthLink eager={!selectedYear} href={href(next)}
+      {validPeriod(next) && <MonthLink href={href(next)}
         aria-label={selectedYear ? "Next year" : "Next month"} aria-disabled={pending}
         onNavigate={event => { event.preventDefault(); navigate(next, false); }}>
         <Icon name="ChevronRight" size={18} />

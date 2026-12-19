@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { BillsView } from '@/components/bills/bills-view'
 import { manilaToday } from '@/lib/finance/core'
 import { installmentPlans, type BillItem } from '@/lib/finance/bills'
@@ -7,7 +7,7 @@ import { installmentPlans, type BillItem } from '@/lib/finance/bills'
 /** Bills and paydays (URL kept as /dashboard/recurring). */
 export default async function RecurringPage() {
   const db = await createClient()
-  const { data: { user } } = await db.auth.getUser()
+  const user = await getAuthUser(db)
   if (!user) redirect('/login')
   const today = manilaToday()
 

@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getAuthUser } from '@/lib/supabase/server';
 import { credentialInput, reviewInput, readJson, json, InputError } from '@/lib/finance/sms/http';
 import { logServerError } from '@/lib/server/log-error';
 export const runtime = 'nodejs';
@@ -12,8 +12,8 @@ export async function GET(_request: Request, context: Context) {
   if (action !== 'workspace') return json({error:'Unknown action'},404);
   try {
     const db = await createClient();
-    const {data:{user},error:authError} = await db.auth.getUser();
-    if (authError || !user) return json({error:'Unauthorized'},401);
+    const user = await getAuthUser(db);
+    if (!user) return json({error:'Unauthorized'},401);
     // Settings shows only the keys and the cards they can be tied to; purchases are checked in Quick look.
     const [keys,accounts] = await Promise.all([
       db.rpc('manage_card_sms_credential',{p_action:'list'}),
@@ -29,8 +29,8 @@ export async function POST(request: Request, context: Context) {
   if (request.headers.get('origin') !== new URL(request.url).origin) return json({error:'Origin rejected'},403);
   try {
     const db = await createClient();
-    const {data:{user},error:authError} = await db.auth.getUser();
-    if (authError || !user) return json({error:'Unauthorized'},401);
+    const user = await getAuthUser(db);
+    if (!user) return json({error:'Unauthorized'},401);
     const {action} = await context.params;
     const body = await readJson(request,8192);
     if (action === 'create-key') {

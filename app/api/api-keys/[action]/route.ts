@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getAuthUser } from '@/lib/supabase/server';
 import { json, readJson, InputError } from '@/lib/finance/sms/http';
 import { logServerError } from '@/lib/server/log-error';
 export const runtime = 'nodejs';
@@ -12,8 +12,8 @@ const unavailable = () => json({ error: 'API keys are not activated or are tempo
 export async function GET(_request: Request, context: Context) {
   if ((await context.params).action !== 'list') return json({ error: 'Unknown action' }, 404);
   try {
-    const db = await createClient(); const { data: { user }, error } = await db.auth.getUser();
-    if (error || !user) return json({ error: 'Unauthorized' }, 401);
+    const db = await createClient(); const user = await getAuthUser(db);
+    if (!user) return json({ error: 'Unauthorized' }, 401);
     const keys = await db.rpc('manage_api_key', { p_action: 'list' });
     if (keys.error) { logServerError('api-keys.list', keys.error); return unavailable(); }
     return json({ keys: keys.data });
@@ -22,8 +22,8 @@ export async function GET(_request: Request, context: Context) {
 export async function POST(request: Request, context: Context) {
   if (request.headers.get('origin') !== new URL(request.url).origin) return json({ error: 'Origin rejected' }, 403);
   try {
-    const db = await createClient(); const { data: { user }, error: authError } = await db.auth.getUser();
-    if (authError || !user) return json({ error: 'Unauthorized' }, 401);
+    const db = await createClient(); const user = await getAuthUser(db);
+    if (!user) return json({ error: 'Unauthorized' }, 401);
     const body = await readJson(request), { action } = await context.params;
     if (action === 'create-key') {
       const parsed = z.object({ label: z.string().trim().min(1).max(60), scope: z.enum(['read', 'write']), acknowledged: z.literal(true) }).strict().safeParse(body);

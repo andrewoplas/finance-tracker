@@ -239,7 +239,7 @@ test('other future dates and stated years are left for review, never moved back'
   const newYear = Date.parse('2027-01-01T00:05:00+08:00');
   const stated: Purchase = { ...purchase, date: '2027-12-31', time: '23:50' };
   for (const date of ['12/31/2027', '12/31/27', '31/12/2027', '12 / 31 / 2027', '2027-12-31', '2027/12/31', '31-Dec-2027', '31-DEC-27',
-    '31 Dec 27', '31 Dec 2027', "Dec 31 '27", 'Dec 31, 2027', 'Dec 31st, 2027', '31st of December 2027', '31.12.2027', '12-31-27']) {
+    '31 Dec 27', '31 Dec 2027', "Dec 31 '27", 'Dec 31, 2027', 'Dec 31st, 2027', '31st of December 2027', '31.12.2027', '12-31-27', '12/31 (2027)', '31–12–2027', '12/31, year 2027']) {
     assert.equal(correctYearRollover(stated, { sms: `Approved PHP12.30 at Synthetic Shop on ${date} 11:50PM using card xxxx9999.` }, newYear), stated, date);
   }
 });
@@ -251,6 +251,11 @@ test('a shop name, amount or time that looks like a year does not block the corr
     const parsed: Purchase = { ...purchase, merchant, amount: '2027.00', last4: '2027', date: '2027-12-31', time: '23:50' };
     assert.equal(correctYearRollover(parsed, { sms }, now).date, '2026-12-31', merchant);
   }
+  for (const [amount, shown] of [['1231.27', '1,231.27'], ['1231.27', '1231.27'], ['27.50', '27.50'], ['2027.00', '2,027.00']]) {
+    const parsed: Purchase = { ...purchase, amount, date: '2027-12-31', time: '23:50' };
+    assert.equal(correctYearRollover(parsed, { sms: `Synthetic Shop on 12/31 ${shown} PHP using card xxxx2027.` }, now).date, '2026-12-31', shown);
+  }
+  assert.equal(correctYearRollover({ ...purchase, date: '2027-12-31', time: '23:50' }, { sms: 'Approved PHP12.30 at Synthetic Shop on 12/31 11:50PM 2027.' }, now).date, '2027-12-31');
   // The day can equal the two-digit year.
   const day: Purchase = { ...purchase, date: '2029-12-29', time: '13:00' };
   assert.equal(correctYearRollover(day, { sms: 'Approved PHP12.30 at Synthetic Shop on 12/29 1:00PM.' }, Date.parse('2029-01-01T00:05:00+08:00')).date, '2028-12-29');

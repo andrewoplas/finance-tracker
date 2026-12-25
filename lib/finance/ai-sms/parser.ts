@@ -51,16 +51,22 @@ const CLOCK_SKEW_MS = 5 * 60_000;
 const purchaseTime = (date: string, time: string) => Date.parse(`${date}T${time}:00+08:00`);
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
-/** Whether the text spells out the year of the parsed date. The shop name is ignored, because it can look like a date. */
-function statesYear(p: { merchant: string | null; date: string }, sms: string): boolean {
+/** Whether the text states the parsed year. The shop name and amount are ignored, because either can look like a date. */
+function statesYear(p: Purchase & { date: string }, sms: string): boolean {
   const flat = (value: string) => value.toLowerCase().replace(/\s+/g, ' ');
-  const text = p.merchant ? flat(sms).split(flat(p.merchant)).join(' | ') : flat(sms);
+  let text = p.merchant ? flat(sms).split(flat(p.merchant)).join(' | ') : flat(sms);
+  if (p.amount) {
+    const [whole, cents] = p.amount.split('.');
+    text = text.replace(new RegExp(`(?<!\\d)${whole.split('').join(',?')}\\.${cents}(?!\\d)`, 'g'), ' | ');
+  }
   const [year, month, day] = p.date.split('-');
-  const y = `(?:${year}|['’]?${year.slice(2)})(?![\\d:])`;
+  // Not part of a longer token, such as a card number written xxxx2027.
+  if (new RegExp(`(?<![a-z0-9])${year}(?![a-z0-9])`).test(text)) return true;
+  const y = `['’]?${year.slice(2)}(?![\\d:])`;
   const m = `(?:0?${Number(month)}|${MONTHS[Number(month) - 1]}[a-z]*)`;
   const d = `0?${Number(day)}(?:st|nd|rd|th)?`;
   const gap = '(?:[\\s/.,-]|of\\b)*';
-  return [[m, d, y], [d, m, y], [year, m, d]].some(parts => new RegExp(`(?<!\\d)${parts.join(gap)}(?!\\d)`).test(text));
+  return [[m, d, y], [d, m, y]].some(parts => new RegExp(`(?<!\\d)${parts.join(gap)}(?!\\d)`).test(text));
 }
 
 /**
@@ -69,7 +75,7 @@ function statesYear(p: { merchant: string | null; date: string }, sms: string): 
  * within the receipt window: any other future date is a misread, not a rollover.
  */
 export function correctYearRollover(p: Purchase, input: SmsRequest, now = Date.now()): Purchase {
-  if (p.kind !== 'purchase' || !p.date || !p.time || statesYear({ merchant: p.merchant, date: p.date }, input.sms)) return p;
+  if (p.kind !== 'purchase' || !p.date || !p.time || statesYear({ ...p, date: p.date }, input.sms)) return p;
   const reference = input.received_at ? Date.parse(input.received_at) : now;
   if (purchaseTime(p.date, p.time) <= reference + CLOCK_SKEW_MS) return p;
   const date = `${Number(p.date.slice(0, 4)) - 1}${p.date.slice(4)}`;

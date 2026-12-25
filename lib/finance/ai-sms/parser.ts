@@ -49,7 +49,19 @@ EXAMPLE: "Get PHP500 off your next order" -> {"kind":"unsupported","merchant":nu
 const RECEIPT_WINDOW_MS = 72 * 3600_000;
 const CLOCK_SKEW_MS = 5 * 60_000;
 const purchaseTime = (date: string, time: string) => Date.parse(`${date}T${time}:00+08:00`);
-const statedYear = /\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b|\b\d{4}[/-]\d{1,2}[/-]\d{1,2}\b|\b[a-z]{3,9}\.? \d{1,2},? \d{4}\b|\b\d{1,2} [a-z]{3,9}\.?,? \d{4}\b/i;
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** Whether the text spells out the year of the parsed date. The shop name is ignored, because it can look like a date. */
+function statesYear(p: { merchant: string | null; date: string }, sms: string): boolean {
+  const flat = (value: string) => value.toLowerCase().replace(/\s+/g, ' ');
+  const text = p.merchant ? flat(sms).split(flat(p.merchant)).join(' | ') : flat(sms);
+  const [year, month, day] = p.date.split('-');
+  const y = `(?:${year}|['’]?${year.slice(2)})(?![\\d:])`;
+  const m = `(?:0?${Number(month)}|${MONTHS[Number(month) - 1]}[a-z]*)`;
+  const d = `0?${Number(day)}(?:st|nd|rd|th)?`;
+  const gap = '(?:[\\s/.,-]|of\\b)*';
+  return [[m, d, y], [d, m, y], [year, m, d]].some(parts => new RegExp(`(?<!\\d)${parts.join(gap)}(?!\\d)`).test(text));
+}
 
 /**
  * Bank texts omit the year, so a 31 December purchase handled after midnight is
@@ -57,7 +69,7 @@ const statedYear = /\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b|\b\d{4}[/-]\d{1,2}[/-]\d{1
  * within the receipt window: any other future date is a misread, not a rollover.
  */
 export function correctYearRollover(p: Purchase, input: SmsRequest, now = Date.now()): Purchase {
-  if (p.kind !== 'purchase' || !p.date || !p.time || statedYear.test(input.sms.replace(/\s+/g, ' '))) return p;
+  if (p.kind !== 'purchase' || !p.date || !p.time || statesYear({ merchant: p.merchant, date: p.date }, input.sms)) return p;
   const reference = input.received_at ? Date.parse(input.received_at) : now;
   if (purchaseTime(p.date, p.time) <= reference + CLOCK_SKEW_MS) return p;
   const date = `${Number(p.date.slice(0, 4)) - 1}${p.date.slice(4)}`;

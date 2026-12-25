@@ -1,6 +1,6 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { Purchase, SmsRequest, purchaseSchema, smsRequest, validPurchase } from './parser';
+import { Purchase, SmsRequest, correctYearRollover, purchaseSchema, smsRequest, validPurchase } from './parser';
 import { InputError, json, readJson } from '../sms/http';
 import { logServerError } from '@/lib/server/log-error';
 
@@ -76,7 +76,7 @@ export function makeSmsHandler(config: SmsConfig, parse: Parser, store: StateSto
         return json({ ...body, duplicate: true }, 200);
       }
       if (!state.purchase) {
-        state.purchase = purchaseSchema.parse(await parse(input.data));
+        state.purchase = correctYearRollover(purchaseSchema.parse(await parse(input.data)), input.data);
         await save(state);
       }
       const p = state.purchase;

@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { makeSmsHandler, State, Parser } from '../lib/finance/ai-sms/http';
 import { InputError } from '../lib/finance/sms/http';
 import OpenAI from 'openai';
-import { Purchase, validPurchase, parseWithOpenAI } from '../lib/finance/ai-sms/parser';
+import { Purchase, correctYearRollover, validPurchase, parseWithOpenAI } from '../lib/finance/ai-sms/parser';
 
 const purchase: Purchase = { kind: 'purchase', merchant: 'Synthetic Shop', amount: '12.30', currency: 'PHP', last4: '9999', date: '2026-10-10', time: '13:00' };
 const input = { sms: 'Approved PHP12.30 at Synthetic Shop on 10/10 1:00PM using card xxxx9999.', received_at: '2026-10-10T13:01:00+08:00' };
@@ -222,3 +222,38 @@ test('RCBC cafe purchase with a branch number and security footer passes indepen
   const extracted: Purchase = { kind: 'purchase', merchant: 'WORKPLACE CAFE RAMOS 2', amount: '655.00', currency: 'PHP', last4: '2004', date: '2026-10-11', time: '18:14' };
   assert.equal(validPurchase(extracted, { sms }), true);
 });
+
+test('a year-end purchase handled after midnight keeps the year it happened in', () => {
+  const now = Date.parse('2027-01-01T00:05:00+08:00');
+  const sms = 'Approved PHP12.30 at Synthetic Shop on 12/31 11:50PM using card xxxx9999.';
+  const parsed: Purchase = { ...purchase, date: '2027-12-31', time: '23:50' };
+  assert.equal(correctYearRollover(parsed, { sms }, now).date, '2026-12-31');
+  assert.equal(correctYearRollover(parsed, { sms, received_at: '2026-12-31T23:51:00+08:00' }, now).date, '2026-12-31');
+  assert.equal(correctYearRollover({ ...parsed, date: '2027-01-01', time: '00:02' }, { sms }, now).date, '2027-01-01');
+});
+
+test('other future dates and stated years are left for review, never moved back', () => {
+  const now = Date.parse('2026-10-11T12:00:00+08:00');
+  const future: Purchase = { ...purchase, date: '2026-11-10' };
+  assert.equal(correctYearRollover(future, { sms: input.sms }, now), future);
+  const newYear = Date.parse('2027-01-01T00:05:00+08:00');
+  const stated: Purchase = { ...purchase, date: '2027-12-31', time: '23:50' };
+  for (const date of ['12/31/2027', '2027-12-31', 'Dec 31, 2027', '31 Dec 2027']) {
+    assert.equal(correctYearRollover(stated, { sms: `Approved PHP12.30 at Synthetic Shop on ${date} using card xxxx9999.` }, newYear), stated);
+  }
+});
+
+test('the handler checkpoints and forwards the corrected year', async () => fixture(async dir => {
+  const received = new Date(Date.now() - 60_000);
+  const manila = new Date(received.getTime() + 8 * 3600_000).toISOString();
+  const date = manila.slice(0, 10), time = manila.slice(11, 16);
+  const nextYear = `${Number(date.slice(0, 4)) + 1}${date.slice(4)}`;
+  const texts: string[] = [];
+  const handler = makeSmsWorker(config(dir), async () => ({ ...purchase, date: nextYear, time }), async (_url, init) => {
+    texts.push(JSON.parse(String(init?.body)).text);
+    return Response.json({ error: 'stop after preview' }, { status: 422 });
+  });
+  await handler(request(randomUUID(), { sms: input.sms, received_at: received.toISOString() }));
+  assert.equal(texts.length, 1);
+  assert.ok(texts[0].includes(` ${date} `));
+}));

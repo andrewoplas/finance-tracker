@@ -154,12 +154,16 @@ async function handleGet(
     const month = monthOnly.safeParse(url.searchParams.get("month"));
     const id = z.uuid().optional().safeParse(url.searchParams.get("id") ?? undefined);
     if (!month.success || !id.success) return json({ error: "Valid month and entry required" }, 400);
-    const { data, error } = await db.rpc("budget_month_status", { p_owner: user.id, p_month: month.data, p_entries: !!id.data });
+    const [status, stored] = await Promise.all([
+      db.rpc("budget_month_status", { p_owner: user.id, p_month: month.data, p_entries: !!id.data }),
+      id.data ? db.from("transactions").select("id,budget_mode,budget_id").eq("user_id", user.id).eq("id", id.data).maybeSingle() : null,
+    ]);
+    const error = status.error ?? stored?.error;
     if (error) {
       logServerError("finance.budget-choices", error);
       return json({ error: "Budgets unavailable" }, 503);
     }
-    return json(budgetChoices(data, id.data ?? null));
+    return json(budgetChoices(status.data, stored?.data ?? null));
   }
   if (action === "search" || action === "report") {
     const month = monthOnly.safeParse(url.searchParams.get("month"));

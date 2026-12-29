@@ -124,7 +124,7 @@ begin
  v_tags:=array(select distinct x::uuid from jsonb_array_elements_text(coalesce(p_values->'tag_ids','[]')) x);
  v_words:=array(select distinct lower(trim(x)) from jsonb_array_elements_text(coalesce(p_values->'words','[]')) x where trim(x)<>'' order by 1);
  v_categories:=case when p_values ? 'category_ids' then array(select distinct x::uuid from jsonb_array_elements_text(p_values->'category_ids') x) else coalesce(v_last.category_ids,'{}') end;
- if exists(select 1 from unnest(v_categories) x where not exists(select 1 from public.categories c where c.id=x and c.user_id=actor)) then raise exception 'Choose one of your categories'; end if;
+ if p_values ? 'category_ids' and exists(select 1 from unnest(v_categories) x where not exists(select 1 from public.categories c where c.id=x and c.user_id=actor)) then raise exception 'Choose one of your categories'; end if;
  v_more:='[]';
  if jsonb_typeof(coalesce(p_values->'more_rules','[]'))<>'array' or jsonb_array_length(coalesce(p_values->'more_rules','[]'))>10 then raise exception 'Too many extra rules'; end if;
  for v_rule in select * from jsonb_array_elements(coalesce(p_values->'more_rules',v_last.more_rules,'[]')) loop
@@ -145,7 +145,10 @@ begin
  if v_id is null then
   if (select count(*) from public.spending_budgets b where b.user_id=actor and b.archived_from is null)>=50 then raise exception 'Archive a budget before adding another'; end if;
   insert into public.spending_budgets(user_id,name,kind) values(actor,v_name,v_kind) returning id into v_id;
-  -- New budgets go last, so they never take entries from the ones already there.
+  -- New budgets go last, so they never take entries from the ones already there. A monthly budget
+  -- still comes before wallets, so it can't be added to months a wallet has already counted.
+  if v_kind='budget' and v_from<v_now and exists(select 1 from public.spending_budgets b join public.spending_budget_versions v on v.budget_id=b.id
+   where b.user_id=actor and b.kind='wallet' and v.from_month<v_now) then raise exception 'Past months can’t be changed. Choose this month or later.'; end if;
   select coalesce(max(v.position),0)+1 into v_position from public.spending_budget_versions v where v.user_id=actor;
  else
   select * into v_budget from public.spending_budgets b where b.id=v_id and b.user_id=actor for update;

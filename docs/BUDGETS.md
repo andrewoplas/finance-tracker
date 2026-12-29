@@ -22,7 +22,7 @@ A wallet is a budget row with `kind: "wallet"`: a yearly amount for several kind
 
 ## Changes over time
 
-`spending_budget_versions` holds amount, period, rule and order per start month. A month uses the latest version that had started by then, so a change never rewrites an earlier month. Changes already set for a later month stay too. `save_spending_budget` and `archive_spending_budget` are the only writes; the Budget page calls them directly, the API and MCP through `commit_financial_operation`. Neither changes an existing budget in a month already past. A new budget may start in a past month, for one entered late; it goes last, so it only takes spending no other budget had. Renaming applies everywhere.
+`spending_budget_versions` holds amount, period, rule and order per start month. A month uses the latest version that had started by then, so a change never rewrites an earlier month. Changes already set for a later month stay too. `save_spending_budget` and `archive_spending_budget` are the only writes; the Budget page calls them directly, the API and MCP through `commit_financial_operation`. Neither changes an existing budget in a month already past. A new budget may start in a past month, for one entered late; it goes last, so it only takes spending no other budget had. Once wallets have counted a past month, a new monthly budget can't start there, because it would take that spending from them. Renaming applies everywhere.
 
 ## API
 
@@ -50,8 +50,8 @@ Settings → Connections → Widget links, choose "Budgets: spent and left". `GE
   "yearly_wallets": [{ "name": "You", "period": "yearly", "amount": "150000.00", "spent": "3000.00", "left": "147000.00", "left_if_even": "143835.62", "…": "the same other fields" }] }
 ```
 
-`state` is `on_track`, `close` (80% or more) or `over`; `left` is negative when over. `?format=text` returns one line per budget. The link shows names and totals only, never entries, allows 60 requests a minute, and each link opens only the kind it was made for.
+`state` is `on_track`, `close` (80% or more) or `over`; `left` is negative when over. `?format=text` returns one line per budget, then one per wallet. The link shows names and totals only, never entries, allows 60 requests a minute, and each link opens only the kind it was made for.
 
 ## Release
 
-Apply `20261230010000_yearly_wallets.sql` before deploying wallets. The app before it keeps working on the new schema, and the new app without it shows budgets as before. Apply `20261230000000_budget_operations.sql` for budget changes over the API and MCP; until then committing one is refused with "Unsupported operation" and nothing is written. For `20261229000000_spending_budgets.sql`: apply the migration before deploying; until then the Budget page says it needs a database update. The live app keeps working on the new schema. `tag_budgets` is no longer read by the app.
+Apply `20261230010000_yearly_wallets.sql` before deploying wallets. The app before it keeps working on the new schema, and the new app without it still shows budgets, but wallets can't be saved. Apply `20261230000000_budget_operations.sql` for budget changes over the API and MCP; until then committing one is refused with "Unsupported operation" and nothing is written. For `20261229000000_spending_budgets.sql`: apply the migration before deploying; until then the Budget page says it needs a database update. The live app keeps working on the new schema. `tag_budgets` is no longer read by the app.

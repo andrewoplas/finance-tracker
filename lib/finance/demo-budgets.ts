@@ -50,6 +50,6 @@ export function demoBudgetChoices(entryId?: string): BudgetChoices {
   const entry = demoEntries("2026-01").find(e => e.id === entryId);
   return {
     budgets: demoBudgets.map(({ id: budgetId, name, kind }) => ({ id: budgetId, name, kind })), choice: "auto",
-    counts_in: entry ? demoMatch(demoBudgets, entry.description, entry.tag_ids ?? []) : null,
+    counts_in: entry ? demoMatch(demoBudgets, entry.description, entry.tag_ids ?? []) : undefined,
   };
 }

@@ -35,11 +35,14 @@ export function BudgetPicker({ month, id, value, demo, className, onChange, chil
     return () => controller.abort();
   }, [demo, valid, month, id, key]);
   const data = demo ? demoBudgetChoices(id) : loaded?.key === key ? loaded.data : null;
-  if (!data?.budgets.length) return null;
-  const auto = data.choice === "auto" ? data.budgets.find(b => b.id === data.counts_in)?.name ?? (id ? "none" : null) : null;
+  const picked = value ?? data?.choice ?? "auto";
+  if (!data || (!data.budgets.length && picked === "auto")) return null;
+  const auto = data.choice !== "auto" || data.counts_in === undefined ? null : data.budgets.find(b => b.id === data.counts_in)?.name ?? "none";
+  // A pick that isn't running in this month stays visible, never shown as Automatic.
+  const missing = !["auto", "none"].includes(picked) && !data.budgets.some(b => b.id === picked);
   return <label className={className}>{children}
-    <select className="txe-value" value={value ?? data.choice} onChange={event => onChange(event.target.value)}>
-      {data.choice === "gone" && <option value="gone" disabled>One that’s not running</option>}
+    <select className="txe-value" value={picked} onChange={event => onChange(event.target.value)}>
+      {missing && <option value={picked} disabled>Not running that month: counts nowhere</option>}
       <option value="auto">Automatic{auto ? ` (${auto})` : ""}</option>
       <BudgetOptions budgets={data.budgets} />
     </select>

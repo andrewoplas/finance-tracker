@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
-import { otherKey, owner, readKey, writeKey } from "./fixtures/api-db";
-import { as, food, motorcycle, setup, shift, sports, trip } from "./fixtures/budget-db";
-import { bigBuy, budgetChoices, budgetMonthSchema, handPicked, hasBudgetRule, walletJson, type BudgetEntry, type SpendingBudget } from "../lib/finance/budget-status";
+import { other, otherKey, owner, readKey, writeKey } from "./fixtures/api-db";
+import { as, card, food, motorcycle, setup, shift, sports, theirs, trip } from "./fixtures/budget-db";
+import { bigBuy, budgetChoices, budgetMonthSchema, handPicked, hasBudgetRule, walletJson, widgetJson, type BudgetEntry, type SpendingBudget } from "../lib/finance/budget-status";
 
 const tag = (n: number) => `40000000-0000-4000-8000-0000000001${n}`;
 const names = ["Gift", "Entertainment", "Social", "Health", "Apparel2", "Utilities", "Apartment", "Transportation", "Others"] as const;
@@ -16,14 +16,17 @@ async function withWallets(from = "2027-01") {
   await f.db.query("insert into categories(id,user_id,name,type) values($1,$2,'Fixed Expenses','expense')", [fixed, owner]);
   const wallet = (name: string, amount: string, tag_ids: string[], more_rules: unknown[] = []) => ({ kind: "wallet", name, amount, period: "yearly", from_month: from, tag_ids, words: [], category_ids: [f.category], more_rules });
   const budget = (name: string, amount: string, tag_ids: string[], words: string[]) => ({ name, amount, period: "monthly", from_month: from, tag_ids, words });
-  for (const values of [
-    wallet("You and Langga", "115000", [trip, T.Entertainment, T.Social], [{ tag_ids: [T.Gift], words: ["Langga"] }, { tag_ids: [], words: ["ticket"] }]),
+  const all: Record<string, unknown>[] = [
+    wallet("You and Langga", "115000", [trip, T.Entertainment, T.Social], [{ tag_ids: [T.Gift], words: ["Langga"] }, { tag_ids: [T.Others], words: ["ticket"] }]),
     wallet("Family and friends", "30000", [T.Gift]),
     wallet("You", "150000", [T.Health, T.Apparel2, T.Utilities, T.Apartment, T.Others, sports]),
     { ...wallet("Buffer", "100000", []), category_ids: [] },
     budget("Foodpanda", "3000", [], ["foodpanda"]), budget("Eating out", "10000", [food], []),
     budget("Badminton", "5000", [sports], ["queue", "court"]), budget("Gas", "500", [motorcycle], ["shell"]),
-  ]) ids[values.name] = await f.save(values);
+  ];
+  // Past months take monthly budgets only before wallets exist.
+  if (from < f.now) all.reverse();
+  for (const values of all) ids[String(values.name)] = await f.save(values);
   return { ...f, ids, fixed, wallet };
 }
 
@@ -31,7 +34,7 @@ test("wallet defaults: monthly budgets first, then one wallet, fixed expenses ne
   const f = await withWallets();
   try {
     const cases: [string, string[], string | null, object?][] = [
-      ["Iloilo trip", [trip], "You and Langga"], ["Prime Tickets", [T.Entertainment], "You and Langga"], ["Ticketmaster", [T.Others], "You and Langga"],
+      ["Iloilo trip", [trip], "You and Langga"], ["Prime Tickets", [T.Entertainment], "You and Langga"], ["Ticketmaster", [T.Others], "You and Langga"], ["Bus ticket", [T.Transportation], null], ["Traffic ticket", [motorcycle], null],
       ["Derma gift for LANGGA", [T.Gift], "You and Langga"], ["Gift mama", [T.Gift], "Family and friends"],
       ["Trip dinner", [trip, food], "Eating out"], ["Langga birthday cake", [food], "Eating out"], ["Badminton queue", [sports], "Badminton"],
       ["Tour Racket", [sports], "You"], ["Facial", [T.Health], "You"], ["Globe load", [T.Utilities], "You"], ["Bath towels", [T.Apartment], "You"],
@@ -64,6 +67,10 @@ test("a wallet runs January to December, a pick beats every rule, and undo bring
     assert.deepEqual(await spent("2027-03"), { Buffer: 59980, "You and Langga": 500, You: 3000 });
     assert.deepEqual(await spent("2027-12"), { Buffer: 59980, "You and Langga": 4500, You: 3000 });
     assert.deepEqual(await spent("2028-01"), {}, "full again in January");
+    // A purchase billed by month keeps its category, so each bill reaches the wallet.
+    const chair = await f.add("Chair", "900", [T.Health], "2027-04-01", { account_id: card });
+    await f.commit({ action: "create_installments", transaction_id: chair.id, expected_revision: chair.revision, count: 3, first_bill_date: "2027-05-15", first_due_date: "2027-06-01", first_report_month: "2027-05", reporting_basis: "billing" });
+    assert.deepEqual([(await spent("2027-04")).You, (await spent("2027-05")).You, (await spent("2027-07")).You], [3000, 3300, 3900]);
     const audit = (await f.db.query<{ id: string }>("select id::text from financial_audit where transaction_id=$1 order by id desc limit 1", [phone.id])).rows[0].id;
     await f.commit({ action: "undo", id: phone.id, expected_audit_id: audit });
     assert.equal((await spent("2027-03"))["Family and friends"], 59980);
@@ -83,10 +90,30 @@ test("saving wallets: validated, kind fixed, and what a change leaves out stays"
     await f.save({ id: before.id, name: before.name, amount: "120000", period: "yearly", tag_ids: before.tag_ids, words: [], more_rules: [], category_ids: [], from_month: next });
     assert.deepEqual([(await read(next)).more_rules, (await read(next)).category_ids], [[], []], "sending them empty clears them");
 
+    // A field left out comes from the version in force that month, not a later one.
+    await f.save({ id: before.id, name: before.name, amount: "121000", period: "yearly", tag_ids: before.tag_ids, words: [], from_month: f.now });
+    assert.deepEqual((await read()).more_rules, before.more_rules);
+
+    // A monthly budget can't be added to months the wallets already counted; this month is fine.
+    const late = { name: "Clothes", amount: "10", period: "monthly", tag_ids: [T.Apparel2], words: [] };
+    await assert.rejects(f.save({ ...late, from_month: shift(f.now, -1) }), /Past months/);
+    await f.save({ ...late, from_month: f.now });
+
+    // Deleting a category leaves the wallet editable, and never widens it by itself.
+    const gone = randomUUID(), foreignCategory = randomUUID();
+    await f.db.query("insert into categories(id,user_id,name,type) values($1,$2,'Hobby','expense'),($3,$4,'Theirs','expense')", [gone, owner, foreignCategory, other]);
+    const hobby = await f.save({ ...f.wallet("Hobby", "10", [food]), category_ids: [gone] });
+    await f.db.query("delete from categories where id=$1", [gone]);
+    await f.save({ id: hobby, name: "Hobby", amount: "20", period: "yearly", tag_ids: [food], words: [], from_month: f.now });
+    assert.deepEqual((await f.status(f.now)).budgets.find(b => b.id === hobby)!.category_ids, [gone]);
+    await f.db.exec("set role anon;");
+    await assert.rejects(f.db.query("select budget_rule_fits('{}','{}','{}','x')"), /permission denied/);
+    await f.db.exec("reset role;");
+
     const good = f.wallet("New", "10", [food]);
     for (const [change, message] of [
       [{ period: "monthly" }, /whole year/], [{ kind: "account" }, /budget or a wallet/], [{ more_rules: [{ tag_ids: [], words: [" "] }] }, /tag or a word/],
-      [{ more_rules: [{ tag_ids: [randomUUID()], words: [] }] }, /your tags/], [{ category_ids: [randomUUID()] }, /your categories/], [{ more_rules: Array(11).fill({ tag_ids: [], words: ["x"] }) }, /Too many/],
+      [{ more_rules: [{ tag_ids: [randomUUID()], words: [] }] }, /your tags/], [{ category_ids: [randomUUID()] }, /your categories/], [{ category_ids: [foreignCategory] }, /your categories/], [{ more_rules: [{ tag_ids: [theirs], words: [] }] }, /your tags/], [{ more_rules: Array(11).fill({ tag_ids: [], words: ["x"] }) }, /Too many/],
       [{ kind: "budget", tag_ids: [] }, /tag or type a word/], [{ id: before.id, kind: "budget", from_month: next }, /can’t become/],
     ] as [object, RegExp][]) await assert.rejects(f.save({ ...good, ...change }), message, JSON.stringify(change));
     assert.equal(hasBudgetRule({ kind: "wallet", tag_ids: [], words: [] }), true);
@@ -140,8 +167,13 @@ test("even spending, big buys and the entry picker", () => {
   for (const [e, w] of [[{ amount: 4999_99 }, {}], [{ choice: "manual" }, {}], [{ budget_id: "x" }, {}], [{}, { tag_ids: ["trip"] }], [{}, { kind: "budget" }]] as [Partial<BudgetEntry>, Partial<SpendingBudget>][])
     assert.equal(bigBuy({ ...entry, ...e }, { ...wallet, ...w }, tags), false, JSON.stringify([e, w]));
   const month = { month: "2027-01", budgets: [wallet], outside: { spent: 0, to_check: 0, count: 0 }, entries: [entry] };
-  assert.deepEqual(budgetChoices(month, "t"), { budgets: [{ id: "w", name: "You", kind: "wallet" }], choice: "auto", counts_in: "w" });
-  assert.equal(budgetChoices({ ...month, entries: [{ ...entry, choice: "manual", budget_id: null }] }, "t").choice, "gone");
+  assert.deepEqual(budgetChoices(month, { id: "t", budget_mode: "auto", budget_id: null }), { budgets: [{ id: "w", name: "You", kind: "wallet" }], choice: "auto", counts_in: "w" });
+  // The entry's own stored pick decides, even when this month's list doesn't show the entry.
+  const elsewhere = budgetChoices(month, { id: "other", budget_mode: "manual", budget_id: "gone" });
+  assert.deepEqual([elsewhere.choice, elsewhere.counts_in], ["gone", undefined]);
+  assert.equal(budgetChoices(month, null).choice, "auto");
+  const widget = widgetJson({ month: "2027-01", through: "2027-01-31", budgets: [wallet, { ...wallet, name: "Gas", kind: "budget", period: "monthly" }] });
+  assert.deepEqual([widget.budgets.map(b => b.name), widget.yearly_wallets.map(w => [w.name, w.left_if_even])], [["Gas"], [["You", "33400.00"]]]);
   // Before the wallets migration the database sends none of the new fields.
   const { kind, category_ids, more_rules, ...old } = wallet; void kind; void category_ids; void more_rules;
   assert.deepEqual(budgetMonthSchema.parse({ ...month, budgets: [old] }).budgets[0], { ...wallet, kind: "budget" });

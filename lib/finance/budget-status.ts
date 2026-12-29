@@ -161,14 +161,28 @@ export function budgetLines(budgets: Totals[]) {
     : `${b.name}: ${peso(b.amount - b.spent)} left`).join("\n");
 }
 
-/** Where one entry counts now, and where it could: for the picker on the entry form. */
-export function budgetChoices(value: unknown, transactionId: string | null) {
+/**
+ * Where one entry counts now, and where it could: for the picker on the entry form.
+ * `stored` is the choice kept on the entry itself, which its month's list may not
+ * show (a card purchase billed by month appears in the months of its bills).
+ */
+export function budgetChoices(value: unknown, stored: { id: string; budget_mode: string; budget_id: string | null } | null) {
   const { budgets, entries } = budgetMonthSchema.parse(value);
-  const entry = transactionId ? entries?.find(e => e.transaction_id === transactionId) : undefined;
   return {
     budgets: budgets.map(({ id, name, kind }) => ({ id, name, kind })),
-    choice: entry ? entry.choice === "manual" ? entry.budget_id ?? "gone" : entry.choice : "auto",
-    counts_in: entry?.budget_id ?? null,
+    choice: (stored?.budget_mode === "manual" ? stored.budget_id! : stored?.budget_mode === "none" ? "none" : "auto") as BudgetChoice,
+    /** Null when it counts nowhere, left out when this month can't tell. */
+    counts_in: stored ? entries?.find(e => e.transaction_id === stored.id)?.budget_id : undefined,
   };
 }
 export type BudgetChoices = ReturnType<typeof budgetChoices>;
+
+type LinkTotals = Totals & Pick<SpendingBudget, "kind">;
+/** What a budgets widget link returns: names and totals, wallets apart from budgets. */
+export function widgetJson({ month, through, budgets }: { month: string; through: string; budgets: LinkTotals[] }) {
+  return {
+    month, through, currency: "PHP",
+    budgets: budgets.filter(b => b.kind !== "wallet").map(b => budgetJson(b, month, through)),
+    yearly_wallets: budgets.filter(b => b.kind === "wallet").map(b => walletJson(b, month, through)),
+  };
+}

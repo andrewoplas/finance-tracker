@@ -119,7 +119,7 @@ export function BudgetView({ month, today, entries, tags, categories, budgets, s
     // Before a budget begins, changing its first version edits the start itself.
     const beforeStart = budget.starts > current && budget.from_month === budget.starts;
     setDraft({
-      id: budget.id, kind: budget.kind, category_ids: budget.category_ids, more_rules: budget.more_rules, name: budget.name, amount: decimal(budget.amount).replace(/\.00$/, ""), period: budget.period,
+      id: budget.id, kind: budget.kind, category_ids: budget.category_ids.filter(id => categories.some(c => c.id === id)), more_rules: budget.more_rules, name: budget.name, amount: decimal(budget.amount).replace(/\.00$/, ""), period: budget.period,
       from_month: beforeStart ? budget.starts : changeFrom, move_start: beforeStart, tag_ids: budget.tag_ids, words: budget.words,
     });
   };
@@ -309,7 +309,7 @@ function BudgetForm({ draft, tags, categories, busy, failure, started, earliest,
     {(wallet || more.length > 0) && <fieldset className="bud-edit-tags"><legend>Also counts (optional)</legend>
       {more.map((rule, index) => <div key={index} className="bud-rule">
         <select aria-label="Tag" value={rule.tag} onChange={event => setRule(index, { tag: event.target.value, tags: event.target.value ? [event.target.value] : [] })}>
-          <option value="">Any tag</option>{tags.map(tag => <option key={tag.id} value={tag.id}>{tag.name}</option>)}</select>
+          <option value="">Any tag</option>{tags.map(tag => <option key={tag.id} value={tag.id}>{tag.name}{rule.tag === tag.id && rule.tags.length > 1 ? ` or ${rule.tags.length - 1} more` : ""}</option>)}</select>
         <input aria-label="Words in the name" value={rule.words} placeholder="with these words" autoCapitalize="none" onChange={event => setRule(index, { words: event.target.value })} />
         <button type="button" className="bud-menu" aria-label="Remove this rule" onClick={() => setMore(list => list.filter((_, i) => i !== index))}><Icon name="X" size={16} /></button>
       </div>)}

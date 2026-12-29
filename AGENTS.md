@@ -3,6 +3,7 @@
 ## Commit and push by default
 
 - After completing each requested change and running the relevant checks, commit and push it to the current branch's configured upstream without asking for confirmation again. This is the default for this project unless the user explicitly requests otherwise (for example, read-only work or no commit/push).
+- Don't open pull requests (Drew, 30 Dec 2026). When a change is done and checked, merge it into `main` and push; that deploys to production through Vercel. Then confirm the deployment succeeded.
 - Treat a change as a coherent, completed unit of work, not each individual file edit. If required checks fail, resolve them before committing and pushing; report any blocker honestly.
 - Stage only files and hunks belonging to the requested work. Preserve unrelated local changes and never include them merely to clean the working tree.
 - Follow the repository's commit convention: prefix commit subjects with `[Drew]`.

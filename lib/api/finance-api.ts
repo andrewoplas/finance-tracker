@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { financialOperation } from '../finance/operation-service';
 import { withVerifiedBalance } from '../finance/balances';
+import { budgetFilter, budgetsReply } from '../finance/budget-status';
 import { manilaToday, monthlyReport, monthOnly, type LedgerEntry } from '../finance/core';
 import { InputError, readJson } from '../finance/sms/http';
 import { logServerError } from '@/lib/server/log-error';
@@ -48,7 +49,7 @@ const ledger = (entries: Row[]) => entries.map(t => ({
 })) as LedgerEntry[];
 
 /**
- * Same contracts as /api/finance/[action] for the six operations, shared by MCP and
+ * Same contracts as /api/finance/[action] for the seven operations, shared by MCP and
  * REST. The owner comes only from the bearer key, resolved by public.api_request.
  * Commit keeps financialOperation's validation and preview digest check; the
  * database then runs commit_financial_operation as the key owner.
@@ -82,6 +83,16 @@ export function apiDispatch(rpc: ApiRpc) {
           if (!id.success) return json({ error: 'Invalid transaction id' }, 400);
           const outcome = await call(rpc, key, 'audit', { id: id.data });
           return outcome.ok ? json({ items: rows(outcome.result) }) : rejected(outcome);
+        }
+        if (action === 'budgets') {
+          const month = monthOnly.safeParse(url.searchParams.get('month'));
+          if (!month.success) return json({ error: 'Valid month required' }, 400);
+          const filter = budgetFilter.optional().safeParse(url.searchParams.get('budget') ?? undefined);
+          if (!filter.success) return json({ error: 'budget must be a budget id or none' }, 400);
+          const outcome = await call(rpc, key, 'budgets', { month: month.data, entries: !!filter.data });
+          if (!outcome.ok) return rejected(outcome);
+          const reply = budgetsReply(outcome.result, manilaToday(), filter.data);
+          return reply ? json(reply) : json({ error: 'No such budget in this month' }, 404);
         }
         if (action === 'search' || action === 'report') {
           const month = monthOnly.safeParse(url.searchParams.get('month'));
@@ -153,10 +164,10 @@ export async function gateApiKey(request: Request, rpc: ApiRpc): Promise<Respons
   return response;
 }
 
-const readArgs: Record<string, string[]> = { context: [], search: ['month'], report: ['month'], audit: ['id'] };
+const readArgs: Record<string, string[]> = { context: [], search: ['month'], report: ['month'], budgets: ['month', 'budget'], audit: ['id'] };
 
 /**
- * REST API for HTTP-action assistants: GET /api/v1/app/{context,search,report,audit}
+ * REST API for HTTP-action assistants: GET /api/v1/app/{context,search,report,budgets,audit}
  * (query parameters) and POST /api/v1/app/{preview,commit} (JSON; commit carries
  * the preview `digest`). Same gate, dispatch, validation and write path as MCP.
  */

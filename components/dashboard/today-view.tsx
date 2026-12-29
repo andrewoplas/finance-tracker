@@ -9,7 +9,8 @@ import { spendingInsights } from "@/lib/finance/spending-insights";
 import { daysInMonth, dueLabel, manilaGreeting, previousDay, spendingByTag, usualPace } from "@/lib/finance/today";
 import { Icon } from "@/components/ui/icon";
 import { BILL_ICON, INCOME_ICON, UNTAGGED_ICON, tagIcon } from "@/lib/finance/tag-icon";
-import { budgetSummary, dailyAllowance, type BudgetLine, type TagLimit } from "@/lib/finance/budget";
+import { dailyAllowance } from "@/lib/finance/budget";
+import { budgetProgress, type BudgetMonth } from "@/lib/finance/budget-status";
 import { entryName } from "@/lib/finance/activity";
 import { wrapUpHref } from "@/components/layout/nav-items";
 
@@ -19,12 +20,6 @@ export type Upcoming = { id: string; description: string; amount: string; next_d
 export const peso = (cents: number) => new Intl.NumberFormat("en-PH", {
   style: "currency", currency: "PHP", minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2,
 }).format(cents / 100);
-/** Words on the right of a budget row: "₱X left", "₱X left · careful", "Paid ✓" or "₱X over". */
-export function budgetWords(line: Pick<BudgetLine, "state" | "limit" | "spent">) {
-  if (line.state === "over") return `${peso(line.spent - line.limit)} over`;
-  if (line.state === "paid") return "Paid ✓";
-  return `${peso(line.limit - line.spent)} left${line.state === "careful" ? " · careful" : ""}`;
-}
 /** Headline numbers read better in whole pesos; the exact amounts stay in the cards. */
 const wholePeso = (cents: number) => peso(Math.round(cents / 100) * 100);
 const monthLong = (month: string) => new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
@@ -33,15 +28,15 @@ const clock = (time: string | null | undefined) => time ? new Intl.DateTimeForma
 
 export function TodayView({
   month, today, now, displayName, entries, reportEntries, tags, accounts, categories, upcoming, history,
-  netWorth, needsLook, demo, onOpen, budgets = [],
+  netWorth, needsLook, demo, onOpen, budgets = null,
 }: {
   month: string; today: string; now: string; displayName?: string | null;
   entries: LedgerEntry[]; reportEntries: LedgerEntry[];
   tags: { id: string; name: string }[]; accounts: { id: string; name: string }[]; categories: { id: string; name: string }[];
   upcoming: Upcoming[]; history: number[] | null; netWorth?: NetWorth; needsLook: number; demo: boolean;
   onOpen: (entry: LedgerEntry) => void;
-  /** Monthly limits per tag; empty when there are none. */
-  budgets?: TagLimit[];
+  /** The month's budgets; null when there are none to show. */
+  budgets?: BudgetMonth | null;
 }) {
   const base = demo ? "/demo" : "/dashboard";
   const isCurrent = month === today.slice(0, 7);
@@ -69,11 +64,12 @@ export function TodayView({
     : isCurrent ? `That’s ${wholePeso(Math.abs(pace.difference))} ${pace.difference < 0 ? "under" : "over"} your usual pace by day ${pace.day}.`
       : `That’s ${wholePeso(Math.abs(pace.difference))} ${pace.difference < 0 ? "under" : "over"} your usual month.`);
   const worth = netWorth?.status === "ready" ? `Net worth: ${peso(netWorth.total)}` : null;
-  const budget = budgetSummary(reportEntries, month, budgets, tags);
-  const hasBudgets = budget.lines.length > 0;
+  // Monthly budgets only: a yearly one says nothing about what to spend today.
+  const monthly = (budgets?.budgets ?? []).filter(b => b.period === "monthly");
+  const budget = { planned: monthly.reduce((n, b) => n + b.amount, 0), spent: monthly.reduce((n, b) => n + b.spent, 0) };
+  const hasBudgets = monthly.length > 0;
   const allowance = hasBudgets && isCurrent ? dailyAllowance({ planned: budget.planned, spent: budget.spent, today }) : null;
   const budgetHref = `${base}?month=${month}&view=analysis`;
-  const topBudgets = [...budget.lines].sort((a, b) => b.percent - a.percent || a.name.localeCompare(b.name)).slice(0, 3);
 
   return <div className="today">
     <div className="today-top">
@@ -125,14 +121,17 @@ export function TodayView({
             <h2 id="tags-card-title">How your budgets are doing</h2>
             <MonthlyLink loadedMonth={month} className="app-card-link" href={budgetHref}>All budgets →</MonthlyLink>
           </div>
-          <ul className="today-budgets">{topBudgets.map(line => <li key={line.tagId} className={`bud-${line.state}`}>
-            <div className="app-row">
-              <span><Icon name={tagIcon(line.name)} size={16} /> {line.name}</span>
-              <span className="app-amt today-budget-words">{budgetWords(line)}</span>
-            </div>
-            <span className="bud-track" aria-hidden="true"><i style={{ width: `${Math.min(100, line.percent * 100)}%` }} /></span>
-            <small>of {peso(line.limit)}</small>
-          </li>)}</ul>
+          <ul className="today-budgets">{monthly.slice(0, 6).map(line => {
+            const { left, state, percentUsed } = budgetProgress(line, month, today);
+            return <li key={line.id} className={`bud-${state}`}>
+              <div className="app-row">
+                <span><Icon name={tagIcon(line.name)} size={16} /> {line.name}</span>
+                <span className="app-amt today-budget-words">{left < 0 ? `${peso(-left)} over` : `${peso(left)} left`}{state === "close" ? " · close" : ""}</span>
+              </div>
+              <span className="bud-track" aria-hidden="true"><i style={{ width: `${Math.min(100, percentUsed)}%` }} /></span>
+              <small>of {peso(line.amount)}</small>
+            </li>;
+          })}</ul>
         </section> : <section className="app-card today-o3" aria-labelledby="tags-card-title">
           <div className="app-card-head">
             <h2 id="tags-card-title">{isCurrent ? "This month by tag" : `${monthName} by tag`}</h2>

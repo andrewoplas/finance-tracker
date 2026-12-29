@@ -54,20 +54,6 @@ export function demoEntries(month: string): LedgerEntry[] {
     review_status: i === 9 || i === 11 ? "pending" : "reviewed",
   }));
 }
-/** Demo monthly limits per tag: Food, Transportation, Apartment and Subscriptions
- * (Utilities is left without one so "Ideas from your spending" has something to say). */
-export const demoTagBudgets = [
-  { tag_id: demoTags[0].id, amount: "12000" },
-  { tag_id: demoTags[1].id, amount: "350" },
-  { tag_id: demoTags[3].id, amount: "12000" },
-  { tag_id: demoTags[4].id, amount: "120" },
-];
-/** The demo's three months of history for budget ideas, in the shape the server loads. */
-export function demoBudgetHistory(months: string[]) {
-  return months.flatMap(month => demoEntries(month)
-    .filter(entry => entry.type === "expense")
-    .map(entry => ({ report_month: month, tag_ids: entry.tag_ids ?? [], amount: entry.amount })));
-}
 /** Demo bills and paydays around `today` (YYYY-MM-DD), for the demo Bills page. */
 export function demoBills(today: string) {
   const day = (offset: number) => new Date(Date.parse(`${today}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);

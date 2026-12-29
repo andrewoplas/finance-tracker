@@ -1,4 +1,5 @@
 import { withVerifiedBalance } from "@/lib/finance/balances";
+import { budgetFilter, budgetsReply } from "@/lib/finance/budget-status";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { financialOperation } from "@/lib/finance/operation-service";
 import {
@@ -134,6 +135,19 @@ async function handleGet(
     return error
       ? json({ error: "Audit unavailable" }, 503)
       : json({ items: data });
+  }
+  if (action === "budgets") {
+    const month = monthOnly.safeParse(url.searchParams.get("month"));
+    if (!month.success) return json({ error: "Valid month required" }, 400);
+    const filter = budgetFilter.optional().safeParse(url.searchParams.get("budget") ?? undefined);
+    if (!filter.success) return json({ error: "budget must be a budget id or none" }, 400);
+    const { data, error } = await db.rpc("budget_month_status", { p_owner: user.id, p_month: month.data, p_entries: !!filter.data });
+    if (error) {
+      logServerError("finance.budgets", error);
+      return json({ error: "Budgets unavailable; migration may be required" }, 503);
+    }
+    const reply = budgetsReply(data, manilaToday(), filter.data);
+    return reply ? json(reply) : json({ error: "No such budget in this month" }, 404);
   }
   if (action === "search" || action === "report") {
     const month = monthOnly.safeParse(url.searchParams.get("month"));

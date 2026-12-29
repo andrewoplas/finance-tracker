@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/supabase';
-import { amountSchema, dateOnly } from './core';
+import { amountSchema, dateOnly, monthOnly } from './core';
 import { logServerError } from '@/lib/server/log-error';
 
 /**
@@ -29,6 +29,12 @@ export const recordInput = z.discriminatedUnion('op', [
   // Monthly limit per tag (Budget page). One per tag: setting again changes the amount.
   z.object({ op: z.literal('tagBudget.set'), tag_id: id, amount: amountSchema }).strict(),
   z.object({ op: z.literal('tagBudget.remove'), tag_id: id }).strict(),
+  // Named budgets (Budget page). Saving one with an id changes it from `from_month` on.
+  z.object({
+    op: z.literal('spendingBudget.save'), id: id.optional(), name, amount: amountSchema, period: z.enum(['monthly', 'yearly']),
+    from_month: monthOnly, tag_ids: z.array(id).max(50), words: z.array(z.string().trim().min(1).max(60)).max(50),
+  }).strict().refine(v => v.tag_ids.length + v.words.length > 0, 'Choose a tag or type a word, so entries can be matched'),
+  z.object({ op: z.literal('spendingBudget.archive'), id }).strict(),
   z.object({
     op: z.literal('recurring.create'), account_id: id, category_id: id.nullable(),
     // Recurring transfers have no destination column and would fail when posted.
@@ -71,6 +77,15 @@ export function isMissingTable(error: { code?: string; message?: string } | null
   return !!error && (error.code === '42P01' || error.code === 'PGRST205' || (/tag_budgets/.test(error.message ?? '') && /does not exist|could not find/i.test(error.message ?? '')));
 }
 const BUDGETS_NEED_UPDATE = 'Budgets need a one-time database update before they can be saved.';
+
+/** Turns a budget function's result into a response. Its own messages (P0001) are written for the user. */
+function called(scope: string, { error }: { error: { code?: string; message?: string } | null }, failure: string): RecordResult {
+  if (!error) return ok();
+  if (error.code === 'P0001' && error.message) return rejected(error.message);
+  if (error.code === 'PGRST202' || error.code === '42883') return rejected(BUDGETS_NEED_UPDATE, 503);
+  logServerError(`records.${scope}`, error);
+  return rejected(failure);
+}
 
 export async function applyRecord(db: Db, userId: string, input: RecordInput): Promise<RecordResult> {
   switch (input.op) {
@@ -119,6 +134,12 @@ export async function applyRecord(db: Db, userId: string, input: RecordInput): P
       if (isMissingTable(result.error)) return rejected(BUDGETS_NEED_UPDATE, 503);
       return written('tagBudget.remove', result, 'Could not remove the budget');
     }
+    case 'spendingBudget.save': {
+      const { op, ...values } = input; void op;
+      return called('spendingBudget.save', await db.rpc('save_spending_budget', { p_values: values }), 'Could not save the budget');
+    }
+    case 'spendingBudget.archive':
+      return called('spendingBudget.archive', await db.rpc('archive_spending_budget', { p_id: input.id }), 'Could not archive the budget');
     case 'recurring.create':
       if (!await owns(db, 'accounts', input.account_id, userId)) return rejected('Choose one of your accounts');
       if (input.category_id && !await owns(db, 'categories', input.category_id, userId)) return rejected('Choose one of your categories');

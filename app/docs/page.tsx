@@ -19,6 +19,7 @@ const tools = [
   ['finance_context', 'Find account and category IDs for an entry.'],
   ['finance_search', 'List activity for a month such as 2026-12.'],
   ['finance_report', 'Get monthly totals for income and spending.'],
+  ['finance_budgets', 'See what is spent and left in each budget for a month.'],
   ['finance_audit', 'Look up the history of a transaction by ID.'],
   ['finance_preview', 'Check a proposed change before saving it.'],
   ['finance_commit', 'Save the change that was previewed. Requires write access.'],

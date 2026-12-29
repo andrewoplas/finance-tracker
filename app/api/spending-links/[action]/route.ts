@@ -26,10 +26,10 @@ export async function POST(request: Request, context: Context) {
     if (!user) return json({ error: 'Unauthorized' }, 401);
     const body = await readJson(request), { action } = await context.params;
     if (action === 'create') {
-      const parsed = z.object({ label: z.string().trim().min(1).max(60) }).strict().safeParse(body);
+      const parsed = z.object({ label: z.string().trim().min(1).max(60), scope: z.enum(['spending', 'budgets']).default('spending') }).strict().safeParse(body);
       if (!parsed.success) return json({ error: 'Give the link a name' }, 400);
       const token = `ft_link_${randomBytes(32).toString('hex')}`;
-      const { data, error } = await db.rpc('manage_spending_link', { p_action: 'create', p_values: { label: parsed.data.label, token_hash: createHash('sha256').update(token).digest('hex') } });
+      const { data, error } = await db.rpc('manage_spending_link', { p_action: 'create', p_values: { label: parsed.data.label, scope: parsed.data.scope, token_hash: createHash('sha256').update(token).digest('hex') } });
       if (error) {
         const full = error.message?.includes('Revoke an unused link');
         if (!full) logServerError('spending-links.create', error);

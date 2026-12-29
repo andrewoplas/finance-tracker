@@ -2,6 +2,7 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { requestSchema } from '../finance/contracts';
 import { monthOnly } from '../finance/core';
+import { budgetFilter } from '../finance/budget-status';
 import { logServerError } from '@/lib/server/log-error';
 
 export type FinanceDispatch = (request: Request, action: string) => Promise<Response>;
@@ -16,7 +17,7 @@ export const failure = (status: number, message: string) => Response.json(
 );
 
 /**
- * The six finance tools over the official SDK, stateless, 100 KB bodies. Each tool
+ * The seven finance tools over the official SDK, stateless, 100 KB bodies. Each tool
  * call becomes a Request handed to `dispatch` (no outbound HTTP). The caller's
  * gate authenticates before this handler runs; `dispatch` re-checks identity.
  * `origin` is the base for the synthetic dispatch URL (null: the request's own).
@@ -50,6 +51,7 @@ export function financeToolHandler(dispatch: FinanceDispatch, origin: string | n
       ['finance_context', 'context', 'Read owned accounts, wallets, categories and Manila date context.', z.object({}).strict()],
       ['finance_search', 'search', 'Read complete bounded ledger activity for one report month.', z.object({ month: monthOnly }).strict()],
       ['finance_report', 'report', 'Deterministic monthly report; transfers and collections are distinct from earned income.', z.object({ month: monthOnly }).strict()],
+      ['finance_budgets', 'budgets', 'Spent and left for each budget in a month (yearly budgets: January up to that month). Pass budget (an id from this tool, or "none") to also list the entries counted in it. To move an entry, amend it with "budget" set to a budget id, "none" or "auto", through finance_preview then finance_commit.', z.object({ month: monthOnly, budget: budgetFilter.optional() }).strict()],
       ['finance_audit', 'audit', 'Read owned transaction history needed to select a revision-safe undo.', z.object({ id: z.uuid() }).strict()],
     ] as const;
     for (const [name, action, description, inputSchema] of reads) server.registerTool(name, {

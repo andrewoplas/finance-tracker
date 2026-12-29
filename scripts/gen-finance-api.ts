@@ -9,6 +9,7 @@ import { writeFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { requestSchema } from '../lib/finance/contracts';
 import { monthOnly } from '../lib/finance/core';
+import { budgetFilter } from '../lib/finance/budget-status';
 
 const OUTPUT = 'public/finance-api.json';
 const SERVER = 'https://finance-tracker-eosin-eight.vercel.app';
@@ -48,6 +49,10 @@ export function generate() {
       '/api/v1/app/context': read('getContext', 'Owned accounts, wallets, categories, tags and Manila date', 'Call first to learn account, category and wallet ids.', []),
       '/api/v1/app/search': read('searchMonth', 'All ledger activity for one report month', 'Complete bounded list (up to 1,000 rows) for the month.', [month]),
       '/api/v1/app/report': read('monthlyReport', 'Deterministic monthly totals', 'Transfers and collections are distinct from earned income.', [month]),
+      '/api/v1/app/budgets': read('monthlyBudgets', 'Spent and left for each budget in a month', 'Yearly budgets add up January to the given month. Pass budget to also list the entries counted in it. To move an entry, amend it with its "budget" field set to a budget id, "none" or "auto".', [
+        month,
+        { name: 'budget', in: 'query', required: false, schema: jsonSchema(budgetFilter), description: 'A budget id from this operation, or none for spending outside every budget' },
+      ]),
       '/api/v1/app/audit': read('auditTransaction', 'Audit history for one transaction', 'Use the latest audit id as expected_audit_id for undo.', [
         { name: 'id', in: 'query', required: true, schema: { type: 'string', format: 'uuid' }, description: 'Transaction id' },
       ]),

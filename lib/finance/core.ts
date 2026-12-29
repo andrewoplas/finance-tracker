@@ -53,6 +53,9 @@ export const entrySchema = z
       .default("personal"),
     personal_amount: z.string().default("0.00"),
     review_status: z.enum(["pending", "reviewed"]).default("pending"),
+    // Which budget this counts in: the budget rules ("auto"), no budget, or one by id.
+    // Leaving it out of an amend keeps the current choice.
+    budget: z.union([z.enum(["auto", "none"]), z.uuid()]).optional(),
   })
   .strict()
   .superRefine((entry, ctx) => {

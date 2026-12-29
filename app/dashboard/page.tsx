@@ -13,8 +13,8 @@ import {
   ledgerRow,
   type LedgerEntry,
 } from "@/lib/finance/core";
-import type { HistoryRow } from "@/lib/finance/budget";
-import { isMissingTable } from "@/lib/finance/records";
+import { budgetMonthSchema } from "@/lib/finance/budget-status";
+import { logServerError } from "@/lib/server/log-error";
 import { netWorth } from "@/lib/finance/net-worth";
 import { withVerifiedBalance } from "@/lib/finance/balances";
 import { shiftMonth } from "@/lib/finance/monthly-navigation";
@@ -26,31 +26,19 @@ type Db = Awaited<ReturnType<typeof createClient>>;
 /** Rows per month above which the pace is skipped rather than shown from a partial total. */
 const HISTORY_ROW_CAP = 1000;
 
-/** Rows for the three months of budget ideas above which ideas are skipped. */
-const IDEAS_ROW_CAP = 5000;
 /** Entries (or report rows) in one month above which the month view shows an error, not partial totals. */
 const MONTH_ROW_CEILING = 5000;
 
-/** Tag ids and amounts of expense report rows (no collections) in `months`, for the
- * Budget page's ideas. Paged, capped. Fails soft: null on any error or at the cap. */
-async function tagHistory(db: Db, userId: string, months: string[]): Promise<HistoryRow[] | null> {
+/** The month's budgets, worked out in the database. Fails soft: the Budget page explains
+ * a missing migration or an error, and the rest of the page still loads. */
+async function monthBudgets(db: Db, userId: string, month: string, entries: boolean): Promise<Pick<OverviewData, "budgets" | "budgetsStatus">> {
   try {
-    const result = await loadAllPages((from, to) => db.from("finance_report_rows")
-      .select("report_month,tag_ids:entry->tag_ids,amount:entry->>amount")
-      .eq("user_id", userId)
-      .in("report_month", months)
-      .eq("entry->>type", "expense")
-      .neq("entry->>report_kind", "collection")
-      .order("report_month").order("entry->>id")
-      .range(from, to), IDEAS_ROW_CAP);
-    if (result.status !== "ok") return null;
-    return result.rows.map(row => ({
-      report_month: String(row.report_month),
-      tag_ids: Array.isArray(row.tag_ids) ? (row.tag_ids as unknown[]).map(String) : [],
-      amount: String(row.amount),
-    }));
-  } catch {
-    return null;
+    const { data, error } = await db.rpc("budget_month_status", { p_owner: userId, p_month: month, p_entries: entries });
+    if (error) return { budgets: null, budgetsStatus: isMissingRpc(error) ? "missing" : "error" };
+    return { budgets: budgetMonthSchema.parse(data), budgetsStatus: "ok" };
+  } catch (error) {
+    logServerError("dashboard.budgets", error);
+    return { budgets: null, budgetsStatus: "error" };
   }
 }
 
@@ -105,7 +93,6 @@ type DashboardRpcPayload = {
   installment_entries: LedgerEntry[];
   inst_overflow: boolean;
   categories: { id: string; name: string; type: "income" | "expense" }[];
-  tag_budgets: { tag_id: string; amount: string }[];
   tags: { id: string; name: string }[];
   accounts: { id: string; name: string; balance: number | string | null; opening_balance: number | string | null; is_archived: boolean | null }[];
   upcoming_recurring: { id: string; description: string | null; amount: string; next_date: string; type: string }[];
@@ -113,7 +100,6 @@ type DashboardRpcPayload = {
   needs_look: number;
   display_name: string | null;
   spending_history: number[] | null;
-  ideas_history: HistoryRow[] | null;
 };
 
 const isMissingRpc = (error: { code?: string } | null | undefined) =>
@@ -163,10 +149,9 @@ export default async function DashboardPage({
     : manilaToday().slice(0, 7);
   if (query.view === "reflection") redirect(`/dashboard/reports?month=${month}`);
   // Today-only extras (pace history, greeting name) load only for the Today view,
-  // and the Budget page's three-month history only for Budget.
+  // budgets only for Today and Budget, and the entries behind them only for Budget.
   const todayView = !year && (!query.view || query.view === "overview");
   const budgetView = !year && query.view === "analysis";
-  const ideaMonths = [1, 2, 3].map(back => shiftMonth(month, -back));
   const data: OverviewData = {
     entries: [],
     categories: [],
@@ -205,15 +190,19 @@ export default async function DashboardPage({
       return <MonthlyOverview key={year} year={year} month={month} data={data} />;
     }
 
-    // Fast single-round-trip RPC path: returns month rows once and aggregates
-    // 3-month pace & budget-idea histories in SQL. Falls back to individual
-    // queries if the migration hasn't been applied yet.
-    const rpcView = todayView ? "overview" : budgetView ? "analysis" : "transactions";
-    const rpc = await db.rpc("dashboard_month_payload", {
-      p_month: month,
-      p_today: data.today!,
-      p_view: rpcView,
-    });
+    // Fast RPC path: returns month rows once and aggregates the 3-month pace in SQL.
+    // Falls back to individual queries if the migration hasn't been applied yet.
+    // (Its "analysis" view only adds the retired budget ideas, so Budget doesn't ask for it.)
+    const [rpc, budgets] = await Promise.all([
+      db.rpc("dashboard_month_payload", {
+        p_month: month,
+        p_today: data.today!,
+        p_view: todayView ? "overview" : "transactions",
+      }),
+      todayView || budgetView ? monthBudgets(db, user.id, month, budgetView) : null,
+    ]);
+    Object.assign(data, budgets);
+    data.budgetLoaded = budgetView;
     if (!rpc.error && rpc.data && typeof rpc.data === "object") {
       const p = rpc.data as unknown as DashboardRpcPayload;
       if (p.tx_overflow || p.inst_overflow)
@@ -237,11 +226,6 @@ export default async function DashboardPage({
       ];
       data.transactionCategories = p.categories;
       data.categories = p.categories.filter(c => c.type === "expense").map((c) => ({ ...c, amount: decimal(0) }));
-      data.tagBudgets = p.tag_budgets.length > 500 ? [] : p.tag_budgets;
-      data.budgetsStatus = "ok";
-      data.budgetLoaded = budgetView;
-      data.ideasHistory = budgetView ? (p.ideas_history ?? []) : null;
-      data.ideaMonths = ideaMonths;
       data.accounts = p.accounts.map(({ id, name }) => ({ id, name }));
       data.netWorth = netWorth(p.accounts.map((account) => ({ ...withVerifiedBalance(account), is_archived: !!account.is_archived })));
       data.needsLook = p.needs_look ?? 0;
@@ -278,7 +262,6 @@ export default async function DashboardPage({
     const [
       transactions,
       categories,
-      tagBudgets,
       commitments,
       accounts,
       reporting,
@@ -289,7 +272,6 @@ export default async function DashboardPage({
       pendingAll,
       profile,
       history,
-      ideasHistory,
     ] = await Promise.all([
       // The month's entries and report rows load in pages of 1,000 (the API's per-request
       // cap) with a stable order, so a busy month is never silently cut off.
@@ -305,8 +287,6 @@ export default async function DashboardPage({
         .from("categories")
         .select("id,name,type")
         .eq("user_id", user.id),
-      // Fails soft: before the tag budgets migration the table doesn't exist yet.
-      db.from("tag_budgets").select("tag_id,amount").eq("user_id", user.id).limit(501),
       db
         .from("recurring_transactions")
         .select("id,description,amount,next_date,type")
@@ -339,7 +319,6 @@ export default async function DashboardPage({
       // Today: greeting name and the "usual pace" comparison. Both are optional.
       todayView ? db.from("profiles").select("display_name").eq("id", user.id).maybeSingle() : null,
       todayView && month <= data.today!.slice(0, 7) ? spendingHistory(db, user.id, month, data.today!.slice(0, 7)) : null,
-      budgetView ? tagHistory(db, user.id, ideaMonths) : null,
     ]);
     if (
       reporting.status === "error" ||
@@ -358,12 +337,6 @@ export default async function DashboardPage({
     data.entries = transactions.rows.map(parseLedgerRow);
     data.transactionCategories = categories.data;
     data.categories = categories.data.filter(c => c.type === "expense").map((c) => ({ ...c, amount: decimal(0) }));
-    // Tag budgets fail soft to "no budgets"; the Budget page explains a missing table.
-    data.tagBudgets = tagBudgets.error || (tagBudgets.data?.length ?? 0) > 500 ? [] : (tagBudgets.data ?? []).map(b => ({ tag_id: b.tag_id, amount: String(b.amount) }));
-    data.budgetsStatus = !tagBudgets.error ? "ok" : isMissingTable(tagBudgets.error) ? "missing" : "error";
-    data.budgetLoaded = budgetView;
-    data.ideasHistory = ideasHistory;
-    data.ideaMonths = ideaMonths;
     data.reportEntries = reporting.rows.map((r) => r.entry) as unknown as LedgerEntry[];
     data.accounts = accounts.data.map(({ id, name }) => ({ id, name }));
     data.netWorth = netWorth(accounts.data.map((account) => ({ ...withVerifiedBalance(account), is_archived: !!account.is_archived })));

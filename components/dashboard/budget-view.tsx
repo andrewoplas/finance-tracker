@@ -2,263 +2,269 @@
 
 import { useEffect, useRef, useState } from "react";
 import { decimal, type LedgerEntry } from "@/lib/finance/core";
+import { pesoInput } from "@/lib/finance/budget";
 import {
-  budgetIdeas, budgetSummary, pesoInput,
-  type HistoryRow, type TagLimit,
-} from "@/lib/finance/budget";
+  budgetProgress, periodDays, stateLabel,
+  type BudgetChoice, type BudgetEntry, type BudgetMonth, type SpendingBudget,
+} from "@/lib/finance/budget-status";
+import { moveDemoEntry } from "@/lib/finance/demo-budgets";
+import { moveToBudget } from "@/lib/finance/move-budget";
 import { saveRecord } from "@/lib/finance/records-client";
+import { shiftMonth } from "@/lib/finance/monthly-navigation";
+import { entryName } from "@/lib/finance/activity";
 import { Icon } from "@/components/ui/icon";
 import { tagIcon } from "@/lib/finance/tag-icon";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { MonthlyLink } from "./monthly-link";
 import { PeriodPicker } from "./period-picker";
-import { budgetWords, peso } from "./today-view";
+import { peso } from "./today-view";
 
 export type BudgetsStatus = "ok" | "missing" | "error";
 type Named = { id: string; name: string };
+type Draft = { id?: string; name: string; amount: string; period: "monthly" | "yearly"; from_month: string; tag_ids: string[]; words: string[] };
 
-/** Rounded to whole pesos for "about" wording. */
-const aboutPeso = (cents: number) => peso(Math.round(cents / 100) * 100);
 const monthTitle = (month: string, today: string) => new Intl.DateTimeFormat("en-US", {
   month: "long", year: month.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric", timeZone: "UTC",
 }).format(new Date(`${month}-01T00:00:00Z`));
+const fullMonth = (month: string) => new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
+const shortDay = (date: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+const leftWords = (left: number) => left < 0 ? `${peso(-left)} over` : `${peso(left)} left`;
+const OUTSIDE = "outside";
 
-/** Budget: monthly limits per tag, how this month is going, and ideas from spending. */
-export function BudgetView({
-  month, today, entries, tags, budgets: initialBudgets, status, history, historyMonths, demo, onNotice, onChanged,
-}: {
+/** Budget: what's left in each budget this month, the entries behind each number, and
+ * a way to move one that landed in the wrong place. */
+export function BudgetView({ month, today, entries, tags, budgets, status, demo, onNotice, onChanged }: {
   month: string;
   today: string;
-  /** Report rows for the month (installments in their billing month). */
+  /** The month's ledger entries, used to save a move without another request. */
   entries: LedgerEntry[];
   tags: Named[];
-  budgets: TagLimit[];
+  budgets: BudgetMonth | null;
   status: BudgetsStatus;
-  /** Expense rows of the three months before `month`; null when they couldn't load. */
-  history: HistoryRow[] | null;
-  historyMonths: string[];
   demo: boolean;
   onNotice: (message: string) => void;
   onChanged: () => void;
 }) {
-  const [budgets, setBudgets] = useState(initialBudgets);
-  useEffect(() => { setBudgets(initialBudgets); }, [initialBudgets]);
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [removing, setRemoving] = useState<string | null>(null);
+  const [data, setData] = useState(budgets);
+  const [loaded, setLoaded] = useState(budgets);
+  if (loaded !== budgets) { setLoaded(budgets); setData(budgets); }
+  const [open, setOpen] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [archiving, setArchiving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  // Where focus goes when a row menu closes: the amount field or the remove confirm,
-  // instead of Radix returning it to the menu button.
-  const focusAfterMenu = useRef<string | null>(null);
-  const focusMenu = (tagId: string) => requestAnimationFrame(() => document.getElementById(`bud-menu-${tagId}`)?.focus());
-  const base = demo ? "/demo" : "/dashboard";
+  const current = today.slice(0, 7);
   const title = monthTitle(month, today);
-  const isPast = month < today.slice(0, 7);
-  const summary = budgetSummary(entries, month, budgets, tags);
-  const ideas = history ? budgetIdeas({ entries, month, history, historyMonths, budgets, tags }) : { ideas: [], raises: [] };
-  const budgeted = new Set(summary.lines.map(line => line.tagId));
-  const free = tags.filter(tag => !budgeted.has(tag.id)).sort((a, b) => a.name.localeCompare(b.name));
+  const rows = data?.budgets ?? [];
   const canWrite = status === "ok";
+  const opened = open === OUTSIDE ? null : rows.find(b => b.id === open) ?? null;
+  const { day, total } = periodDays("monthly", month, today);
+  // A change to a running budget starts this month, or in a later month being viewed.
+  const changeFrom = month > current ? month : current;
 
-  async function save(tagId: string, amount: string | null, done?: () => void) {
-    setError("");
-    if (busy) return;
-    const name = tags.find(tag => tag.id === tagId)?.name ?? "This tag";
-    if (amount === null) {
-      if (demo) { setBudgets(list => list.filter(b => b.tag_id !== tagId)); onNotice("Removed in this demo view only."); done?.(); return; }
-      setBusy(true);
-      const failure = await saveRecord({ op: "tagBudget.remove", tag_id: tagId });
-      setBusy(false);
-      if (failure) { setError(failure); return; }
-      setBudgets(list => list.filter(b => b.tag_id !== tagId));
-      onNotice(`${name} budget removed.`);
-    } else {
-      if (demo) {
-        setBudgets(list => [...list.filter(b => b.tag_id !== tagId), { tag_id: tagId, amount }]);
-        onNotice("Saved in this demo view only."); done?.(); return;
-      }
-      setBusy(true);
-      const failure = await saveRecord({ op: "tagBudget.set", tag_id: tagId, amount });
-      setBusy(false);
-      if (failure) { setError(failure); return; }
-      setBudgets(list => [...list.filter(b => b.tag_id !== tagId), { tag_id: tagId, amount }]);
-      onNotice(`${name} budget saved.`);
-    }
-    done?.();
-    onChanged();
+  async function record(input: Parameters<typeof saveRecord>[0], done: string) {
+    setBusy(true); setError("");
+    const failure = await saveRecord(input);
+    setBusy(false);
+    if (failure) { setError(failure); return; }
+    setDraft(null); setArchiving(null);
+    onNotice(done); onChanged();
   }
-
-  const sentence = !summary.lines.length ? null
-    : summary.left >= 0
-      ? <>You planned {peso(summary.planned)} and {isPast ? "spent" : "have spent"} {peso(summary.spent)}. <b>{peso(summary.left)} {isPast ? "was" : "is"} left.</b></>
-      : <>You planned {peso(summary.planned)} and {isPast ? "spent" : "have spent"} {peso(summary.spent)}. <b className="bud-over">You{isPast ? " were" : "’re"} {peso(-summary.left)} over.</b></>;
+  function save(values: Draft) {
+    if (demo) {
+      const amount = Math.round(Number(values.amount) * 100);
+      setData(value => value && ({
+        ...value, budgets: values.id
+          ? value.budgets.map(b => b.id === values.id ? { ...b, ...values, id: b.id, amount } : b)
+          : [...value.budgets, { ...values, id: crypto.randomUUID(), amount, spent: 0, to_check: 0, count: 0 }],
+      }));
+      setDraft(null); onNotice("Saved in this demo view only."); return;
+    }
+    void record({ op: "spendingBudget.save", ...values }, `${values.name} budget saved.`);
+  }
+  function archive(budget: SpendingBudget) {
+    if (demo) {
+      setData(value => value && ({ ...value, budgets: value.budgets.filter(b => b.id !== budget.id) }));
+      setArchiving(null); onNotice("Archived in this demo view only."); return;
+    }
+    void record({ op: "spendingBudget.archive", id: budget.id }, `${budget.name} budget archived. Earlier months keep it.`);
+  }
+  async function move(entry: BudgetEntry, choice: BudgetChoice) {
+    if (demo) { setData(value => value && budgets && moveDemoEntry(value, budgets, entry.id, choice)); return; }
+    setBusy(true); setError("");
+    const failure = await moveToBudget(entry, choice, entries);
+    setBusy(false);
+    if (failure) { setError(failure); return; }
+    onNotice(`${entryName(entry.description)} moved.`); onChanged();
+  }
+  const edit = (budget: SpendingBudget) => {
+    setError(""); setArchiving(null);
+    setDraft({
+      id: budget.id, name: budget.name, amount: decimal(budget.amount).replace(/\.00$/, ""), period: budget.period,
+      from_month: budget.from_month > changeFrom ? budget.from_month : changeFrom, tag_ids: budget.tag_ids, words: budget.words,
+    });
+  };
 
   return <div className="act bud">
     <header className="act-head">
       <div className="act-title">
         <h1>{title} budget</h1>
-        {sentence && <p className="act-sub">{sentence}</p>}
+        <p className="act-sub">{month === current ? `Day ${day} of ${total}` : month < current ? "This month is finished" : "This month hasn’t started"}</p>
       </div>
       <div className="act-controls">
         <PeriodPicker month={month} />
-        {canWrite && <button type="button" className="txe-btn txe-btn-ink" aria-expanded={adding} onClick={() => { setAdding(value => !value); setError(""); }}>+ New budget</button>}
+        {canWrite && <button type="button" className="txe-btn txe-btn-ink" onClick={() => { setError(""); setDraft({ name: "", amount: "", period: "monthly", from_month: changeFrom, tag_ids: [], words: [] }); }}>+ New budget</button>}
       </div>
     </header>
 
     {status === "missing" && <p className="bud-note" role="status">Budgets need a one-time database update before you can set them.</p>}
     {status === "error" && <p className="bud-note" role="alert">Your budgets couldn’t load. Please try again in a moment.</p>}
-    {error && <p className="bud-error" role="alert">{error}</p>}
+    {error && !draft && !open && <p className="bud-error" role="alert">{error}</p>}
 
-    {adding && canWrite && <NewBudget tags={free} busy={busy} onCancel={() => setAdding(false)}
-      onSave={(tagId, amount) => save(tagId, amount, () => setAdding(false))} base={base} />}
-
-    {summary.lines.length > 0 && <ul className="bud-rows" aria-label={`${title} budgets`}>
-      {summary.lines.map(line => <li key={line.tagId} className="bud-row-item">
-        <div className={`bud-row bud-${line.state}`}>
-          <Icon className="app-em" name={tagIcon(line.name)} />
-          <span className="bud-name">
-            <MonthlyLink loadedMonth={month} href={`${base}?month=${month}&view=transactions&filter=tag:${line.tagId}`}><b>{line.name}</b></MonthlyLink>
-            <small>{peso(line.spent)} of {peso(line.limit)}</small>
-          </span>
-          <span className="bud-track" aria-hidden="true"><i style={{ width: `${Math.min(100, line.percent * 100)}%` }} /></span>
-          <span className="bud-words">{budgetWords(line)}</span>
-          {canWrite ? <DropdownMenu>
+    {rows.length > 0 && <ul className="bud-rows" aria-label={`${title} budgets`}>
+      {rows.map(budget => <li key={budget.id} className="bud-row-item">
+        <div className="bud-card">
+          <button type="button" className="bud-open" onClick={() => { setError(""); setOpen(budget.id); }}>
+            <BudgetSummary budget={budget} month={month} today={today} />
+          </button>
+          {canWrite && month >= current && <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" id={`bud-menu-${line.tagId}`} className="bud-menu" aria-label={`Change or remove the ${line.name} budget`}><span className="row-menu-dots" aria-hidden="true">⋯</span></button>
+              <button type="button" className="bud-menu" aria-label={`Change or archive the ${budget.name} budget`}><span className="row-menu-dots" aria-hidden="true">⋯</span></button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="app-menu" onCloseAutoFocus={event => {
-              const target = focusAfterMenu.current;
-              if (!target) return;
-              event.preventDefault();
-              focusAfterMenu.current = null;
-              requestAnimationFrame(() => { const el = document.getElementById(target) as HTMLInputElement | null; el?.focus(); el?.select?.(); });
-            }}>
-              <DropdownMenuItem onSelect={() => { focusAfterMenu.current = `bud-amount-${line.tagId}`; setEditing(line.tagId); setRemoving(null); setError(""); }}>Change amount</DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onSelect={() => { focusAfterMenu.current = `bud-remove-${line.tagId}`; setRemoving(line.tagId); setEditing(null); setError(""); }}>Remove</DropdownMenuItem>
+            <DropdownMenuContent align="end" className="app-menu">
+              <DropdownMenuItem onSelect={() => edit(budget)}>Change</DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onSelect={() => { setError(""); setArchiving(budget.id); }}>Archive</DropdownMenuItem>
             </DropdownMenuContent>
-          </DropdownMenu> : <span />}
+          </DropdownMenu>}
         </div>
-        {editing === line.tagId && <AmountForm id={`bud-amount-${line.tagId}`} label={`New monthly amount for ${line.name}`} initial={decimal(line.limit).replace(/\.00$/, "")} busy={busy}
-          onCancel={() => { setEditing(null); focusMenu(line.tagId); }} onSave={amount => save(line.tagId, amount, () => { setEditing(null); focusMenu(line.tagId); })} />}
-        {removing === line.tagId && <div className="bud-confirm" role="group" aria-label={`Remove the ${line.name} budget`}>
-          <p>Remove the {line.name} budget? Your entries stay as they are.</p>
-          <button type="button" id={`bud-remove-${line.tagId}`} className="txe-btn txe-btn-danger" disabled={busy} onClick={() => save(line.tagId, null, () => setRemoving(null))}>Remove</button>
-          <button type="button" className="txe-btn" onClick={() => { setRemoving(null); focusMenu(line.tagId); }}>Keep it</button>
+        {archiving === budget.id && <div className="bud-confirm" role="group" aria-label={`Archive the ${budget.name} budget`}>
+          <p>Archive {budget.name}? It stops from {fullMonth(current)}. Earlier months keep it, and your entries stay as they are.</p>
+          <button type="button" autoFocus className="txe-btn txe-btn-danger" disabled={busy} onClick={() => archive(budget)}>Archive</button>
+          <button type="button" className="txe-btn" onClick={() => setArchiving(null)}>Keep it</button>
         </div>}
       </li>)}
     </ul>}
 
-    {!summary.lines.length && status !== "error" && <div className="act-empty bud-empty">
-      <p>{status === "missing" ? "Once that’s done, pick a tag and a monthly amount to see how each month is going." : tags.length ? "No budgets yet. Pick a tag and a monthly amount to see how each month is going." : "Budgets work by tag. Tag a few entries first, then set a monthly amount for each tag."}</p>
-      {canWrite && tags.length > 0 && !adding && <button type="button" className="app-pill-link" onClick={() => setAdding(true)}>+ New budget</button>}
+    {status === "ok" && !rows.length && <div className="act-empty bud-empty">
+      <p>No budgets in {title}. Add one for something you spend on every week.</p>
     </div>}
 
-    <div className="bud-grid">
-      <section className="app-card" aria-labelledby="bud-ideas-title">
-        <div className="app-card-head"><h2 id="bud-ideas-title">Ideas from your spending</h2></div>
-        {ideas.ideas.length || ideas.raises.length ? <ul className="app-list">
-          {ideas.ideas.map(idea => <li key={idea.tagId} className="app-item">
-            <Icon className="app-em" name={tagIcon(idea.name)} />
-            <span className="app-item-text"><b>{idea.name} has no budget</b>
-              <small>{idea.thisMonth > 0 ? `You spent ${peso(idea.thisMonth)} on it ${isPast ? `in ${title}` : "this month"}` : `Nothing on it ${isPast ? `in ${title}` : "this month"} yet`}</small>
-              <small className="bud-reason">{idea.basis === "typical" ? `A typical month is about ${aboutPeso(idea.typical)}` : isPast ? `Based on ${title}` : "Based on this month so far"}</small></span>
-            {canWrite && <button type="button" className="ql-btn bud-idea-btn" disabled={busy} onClick={() => save(idea.tagId, decimal(idea.suggested))}>Set {peso(idea.suggested)}</button>}
-          </li>)}
-          {ideas.raises.map(raise => <li key={raise.tagId} className="app-item">
-            <Icon className="app-em" name={tagIcon(raise.name)} />
-            <span className="app-item-text"><b>{raise.name} goes over most months</b>
-              <small>Over budget in {raise.overMonths} of the last 3 months</small>
-              <small className="bud-reason">A typical month is about {aboutPeso(raise.typical)}</small></span>
-            {canWrite && <button type="button" className="ql-btn bud-idea-btn" disabled={busy} onClick={() => save(raise.tagId, decimal(raise.suggested))}>Raise to {peso(raise.suggested)}</button>}
-          </li>)}
-        </ul> : <p className="app-empty">{history ? "No ideas right now. They show up when a tag without a budget has spending." : "Ideas couldn’t load this time."}</p>}
-      </section>
+    {data && rows.length > 0 && data.outside.count > 0 && <button type="button" className="bud-outside-row" onClick={() => { setError(""); setOpen(OUTSIDE); }}>
+      <span>Not in a budget</span><span className="app-amt">{peso(data.outside.spent)}</span><Icon name="ChevronRight" size={16} />
+    </button>}
+    {rows.length > 1 && <p className="bud-hint">When an entry fits two budgets, it counts in the one higher on this list.</p>}
 
-      <section className="app-card" aria-labelledby="bud-outside-title">
-        <div className="app-card-head"><h2 id="bud-outside-title">Not in any budget</h2></div>
-        <OutsideBudget outside={summary.outside} hasBudgets={summary.lines.length > 0} isPast={isPast}
-          href={`${base}?month=${month}&view=transactions&filter=untagged`} month={month} />
-      </section>
-    </div>
+    <Dialog open={open === OUTSIDE || !!opened} onOpenChange={value => { if (!value) { setOpen(null); setError(""); } }}>
+      <DialogContent className="bud-dialog">
+        <DialogHeader>
+          <DialogTitle>{opened ? opened.name : "Not in a budget"}</DialogTitle>
+          <DialogDescription>{opened
+            ? `${peso(opened.spent)} spent of ${peso(opened.amount)} ${opened.period === "yearly" ? `in ${month.slice(0, 4)}, up to ${title}` : `in ${title}`}. ${leftWords(opened.amount - opened.spent)}.`
+            : `${peso(data?.outside.spent ?? 0)} in ${title}. Move an entry here if it belongs in a budget.`}</DialogDescription>
+        </DialogHeader>
+        {error && <p className="bud-error" role="alert">{error}</p>}
+        <EntryList entries={data?.entries ? data.entries.filter(e => e.budget_id === (opened?.id ?? null)) : null}
+          budgets={rows} busy={busy} canMove={canWrite} onMove={move} />
+      </DialogContent>
+    </Dialog>
+
+    <Dialog open={!!draft} onOpenChange={value => { if (!value) { setDraft(null); setError(""); } }}>
+      <DialogContent className="bud-dialog">
+        <DialogHeader>
+          <DialogTitle>{draft?.id ? `Change ${rows.find(b => b.id === draft.id)?.name ?? "budget"}` : "New budget"}</DialogTitle>
+          <DialogDescription>{draft?.id ? "Earlier months stay the same." : "Entries are matched by tag, by words in their name, or both."}</DialogDescription>
+        </DialogHeader>
+        {draft && <BudgetForm key={draft.id ?? "new"} draft={draft} tags={tags} busy={busy} failure={error} current={current}
+          started={!!draft.id && (rows.find(b => b.id === draft.id)?.from_month ?? "") <= current}
+          onSave={save} onCancel={() => setDraft(null)} />}
+      </DialogContent>
+    </Dialog>
   </div>;
 }
 
-function OutsideBudget({ outside, hasBudgets, isPast, href, month }: {
-  outside: { total: number; count: number; untaggedTotal: number; untaggedCount: number };
-  hasBudgets: boolean; isPast: boolean; href: string; month: string;
-}) {
-  const entries = (n: number) => `${n} ${n === 1 ? "entry" : "entries"}`;
-  const when = isPast ? "that month" : "this month";
-  if (!outside.count) return <p className="app-empty">{hasBudgets ? `Everything spent ${when} is in a budget.` : `No spending ${when} yet.`}</p>;
-  const tagged = outside.count - outside.untaggedCount;
-  const text = !tagged ? `${peso(outside.total)} across ${entries(outside.count)} has no tag yet.`
-    : !outside.untaggedCount ? `${peso(outside.total)} across ${entries(outside.count)} is tagged, but those tags have no budget.`
-    : `${peso(outside.total)} across ${entries(outside.count)} isn’t in a budget. ${peso(outside.untaggedTotal)} of it (${entries(outside.untaggedCount)}) has no tag yet.`;
-  return <>
-    <p className="bud-outside">{text}</p>
-    {outside.untaggedCount > 0 && <MonthlyLink loadedMonth={month} className="bud-tag-link" href={href}>
-      Tag {outside.untaggedCount === 1 ? "it" : "them"}<span aria-hidden="true"> →</span>
-    </MonthlyLink>}
-  </>;
+/** Name, state, what's left and the bar, with a mark for how far through the period it is. */
+function BudgetSummary({ budget, month, today }: { budget: SpendingBudget; month: string; today: string }) {
+  const { left, state, percentUsed, percentElapsed } = budgetProgress(budget, month, today);
+  const running = percentElapsed > 0 && percentElapsed < 100;
+  return <span className={`bud-sum bud-${state}`}>
+    <Icon className="app-em" name={tagIcon(budget.name)} />
+    <span className="bud-sum-head">
+      <b>{budget.name}{budget.period === "yearly" && <small> · {month.slice(0, 4)}</small>}</b>
+      <span className="bud-state">{stateLabel[state]}</span>
+    </span>
+    <span className="bud-sum-numbers">
+      <strong>{leftWords(left)}</strong>
+      <span>{peso(budget.spent)} of {peso(budget.amount)}</span>
+    </span>
+    <span className="bud-gauge" aria-hidden="true">
+      <span className="bud-track"><i style={{ width: `${Math.min(100, percentUsed)}%` }} /></span>
+      {running && <span className="bud-now" style={{ left: `${percentElapsed}%` }} />}
+    </span>
+    <span className="sr-only">, {percentUsed}% used{running ? `, ${percentElapsed}% through the ${budget.period === "yearly" ? "year" : "month"}` : ""}</span>
+    {budget.to_check > 0 && <small className="bud-check">Includes {peso(budget.to_check)} to check</small>}
+  </span>;
 }
 
-function AmountForm({ id, label, initial = "", busy, onSave, onCancel }: {
-  id?: string; label: string; initial?: string; busy: boolean; onSave: (amount: string) => void; onCancel: () => void;
+function EntryList({ entries, budgets, busy, canMove, onMove }: {
+  entries: BudgetEntry[] | null; budgets: SpendingBudget[]; busy: boolean; canMove: boolean; onMove: (entry: BudgetEntry, choice: BudgetChoice) => void;
 }) {
-  const [value, setValue] = useState(initial);
-  const [invalid, setInvalid] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => { input.current?.focus(); input.current?.select(); }, []);
-  return <form className="bud-form" onSubmit={event => {
-    event.preventDefault();
-    const amount = pesoInput(value);
-    setInvalid(!amount);
-    if (amount) onSave(amount);
-  }}>
-    <label className="bud-field"><span>{label}</span>
-      <span className="bud-amount"><span aria-hidden="true">₱</span>
-        <input ref={input} id={id} inputMode="decimal" autoComplete="off" value={value} aria-invalid={invalid || undefined}
-          onChange={event => setValue(event.target.value)} onKeyDown={event => { if (event.key === "Escape") onCancel(); }} placeholder="0" /></span>
-    </label>
-    {invalid && <p className="bud-error" role="alert">Type an amount above zero, like 8000 or 1250.50.</p>}
-    <div className="bud-form-actions">
-      <button type="submit" className="txe-btn txe-btn-ink" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
-      <button type="button" className="txe-btn" onClick={onCancel}>Cancel</button>
-    </div>
-  </form>;
+  if (!entries) return <p className="app-empty" role="status">Loading entries…</p>;
+  if (!entries.length) return <p className="app-empty">Nothing here yet.</p>;
+  return <ul className="app-list bud-entries">{entries.map(entry => <li key={entry.id}>
+    <span className="app-item-text"><b>{entryName(entry.description)}</b>
+      <small>{[shortDay(entry.date), entry.to_check && "to check", entry.choice !== "auto" && "moved by you"].filter(Boolean).join(" · ")}</small></span>
+    <span className="app-amt">{peso(entry.amount)}</span>
+    {canMove && <label className="bud-move"><span>Counts in</span>
+      <select aria-label={`Budget for ${entryName(entry.description)}`} disabled={busy}
+        value={entry.choice === "auto" ? "auto" : entry.choice === "none" ? "none" : entry.budget_id ?? "gone"}
+        onChange={event => onMove(entry, event.target.value)}>
+        {entry.choice === "manual" && !entry.budget_id && <option value="gone" disabled>A budget that’s not running</option>}
+        <option value="auto">Automatic{entry.choice === "auto" ? ` (${budgets.find(b => b.id === entry.budget_id)?.name ?? "no budget"})` : ""}</option>
+        {budgets.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+        <option value="none">No budget</option>
+      </select>
+    </label>}
+  </li>)}</ul>;
 }
 
-function NewBudget({ tags, busy, onSave, onCancel, base }: {
-  tags: Named[]; busy: boolean; onSave: (tagId: string, amount: string) => void; onCancel: () => void; base: string;
+function BudgetForm({ draft, tags, busy, failure, started, current, onSave, onCancel }: {
+  draft: Draft; tags: Named[]; busy: boolean; failure: string; started: boolean; current: string; onSave: (draft: Draft) => void; onCancel: () => void;
 }) {
-  const [tagId, setTagId] = useState(tags[0]?.id ?? "");
-  const [value, setValue] = useState("");
-  const [invalid, setInvalid] = useState(false);
-  if (!tags.length) return <div className="app-card bud-new">
-    <p className="app-empty">Every tag already has a budget. Add more tags in <a className="ql-link" href={base === "/demo" ? "/login" : "/dashboard/settings"}>Settings</a>.</p>
-    <button type="button" className="txe-btn" onClick={onCancel}>Close</button>
-  </div>;
-  return <form className="app-card bud-new" aria-label="New budget" onSubmit={event => {
+  const [values, setValues] = useState(draft);
+  const [words, setWords] = useState(draft.words.join(", "));
+  const [problem, setProblem] = useState("");
+  const name = useRef<HTMLInputElement>(null);
+  useEffect(() => { name.current?.focus(); }, []);
+  const set = (change: Partial<Draft>) => setValues(value => ({ ...value, ...change }));
+  const months = Array.from({ length: 12 }, (_, i) => shiftMonth(current, i));
+  const choices = months.includes(values.from_month) ? months : [values.from_month, ...months].sort();
+  return <form className="bud-edit" onSubmit={event => {
     event.preventDefault();
-    const amount = pesoInput(value);
-    setInvalid(!amount);
-    if (amount && tagId) onSave(tagId, amount);
+    const amount = pesoInput(values.amount), list = words.split(",").map(word => word.trim()).filter(Boolean);
+    if (!values.name.trim()) return setProblem("Give the budget a name.");
+    if (!amount) return setProblem("Type an amount above zero, like 8000 or 1250.50.");
+    if (!values.tag_ids.length && !list.length) return setProblem("Choose a tag or type a word, so entries can be matched.");
+    setProblem("");
+    onSave({ ...values, name: values.name.trim(), amount, words: list });
   }}>
-    <h2>New budget</h2>
-    <div className="bud-new-fields">
-      <label className="bud-field"><span>Tag</span>
-        <select value={tagId} onChange={event => setTagId(event.target.value)}>
-          {tags.map(tag => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
-        </select>
-      </label>
-      <label className="bud-field"><span>Each month</span>
-        <span className="bud-amount"><span aria-hidden="true">₱</span>
-          <input inputMode="decimal" autoComplete="off" value={value} aria-invalid={invalid || undefined} placeholder="8000"
-            onChange={event => setValue(event.target.value)} /></span>
-      </label>
+    <label className="workflow-field">Name<input ref={name} maxLength={60} value={values.name} placeholder="Eating out" onChange={event => set({ name: event.target.value })} /></label>
+    <div className="bud-edit-pair">
+      <label className="workflow-field">Amount (₱)<input inputMode="decimal" autoComplete="off" value={values.amount} placeholder="8000" onChange={event => set({ amount: event.target.value })} /></label>
+      <label className="workflow-field">For each<select value={values.period} onChange={event => set({ period: event.target.value as Draft["period"] })}><option value="monthly">Month</option><option value="yearly">Year</option></select></label>
     </div>
-    {invalid && <p className="bud-error" role="alert">Type an amount above zero, like 8000 or 1250.50.</p>}
+    <fieldset className="bud-edit-tags"><legend>What counts: tags</legend>
+      <div className="tag-options">{tags.map(tag => {
+        const on = values.tag_ids.includes(tag.id);
+        return <button type="button" key={tag.id} aria-pressed={on} onClick={() => set({ tag_ids: on ? values.tag_ids.filter(id => id !== tag.id) : [...values.tag_ids, tag.id] })}>
+          <Icon name={on ? "Check" : tagIcon(tag.name)} size={14} />{tag.name}</button>;
+      })}</div>
+    </fieldset>
+    <label className="workflow-field">Only if the name has one of these words (optional)
+      <input value={words} placeholder="queue, court, training" autoCapitalize="none" onChange={event => setWords(event.target.value)} />
+      <small className="muted">Separate words with commas. With no tag chosen, the words match any entry.</small></label>
+    <label className="workflow-field">{started ? "Applies from" : "Starts in"}
+      <select value={values.from_month} onChange={event => set({ from_month: event.target.value })}>{choices.map(m => <option key={m} value={m}>{fullMonth(m)}</option>)}</select></label>
+    {(problem || failure) && <p className="bud-error" role="alert">{problem || failure}</p>}
     <div className="bud-form-actions">
       <button type="submit" className="txe-btn txe-btn-ink" disabled={busy}>{busy ? "Saving…" : "Save budget"}</button>
       <button type="button" className="txe-btn" onClick={onCancel}>Cancel</button>

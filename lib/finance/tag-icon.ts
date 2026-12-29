@@ -4,7 +4,7 @@ import type { IconName } from "../../components/ui/icon";
  * Order matters: the first matching rule wins. Unknown names get the neutral tag icon. */
 const rules: [RegExp, IconName][] = [
   [/\b(income|salary|payday|pay|wage|bonus|freelance)\b/, "ArrowDownLeft"],
-  [/\b(food|dining|restaurant|lunch|dinner|breakfast|coffee|cafe|snack|bakery)\b/, "Apple"],
+  [/\b(food|foodpanda|eating( out)?|dining|restaurant|lunch|dinner|breakfast|coffee|cafe|snack|bakery)\b/, "Apple"],
   [/\b(grocer(y|ies)|market|supermarket)\b/, "ShoppingCart"],
   [/\b(transport(ation)?|grab|taxi|ride|train|bus|jeep(ney)?|mrt|lrt|fare|commute|parking|toll)\b/, "Truck"],
   [/\b(motor(cycle)?|bike|fuel|gas|petrol)\b/, "Truck"],
@@ -19,7 +19,7 @@ const rules: [RegExp, IconName][] = [
   [/\b(games?|gaming|steam|playstation|xbox|nintendo)\b/, "Puzzle"],
   [/\b(social|friends|party|drinks|bar|night ?out)\b/, "Users"],
   [/\b(apparel|clothes|clothing|shoes|fashion|shopping)\b/, "ShoppingBag"],
-  [/\b(trip|travel|holiday|vacation|flight|hotel)\b/, "Globe"],
+  [/\b(trips?|travel|holiday|vacation|flight|hotel)\b/, "Globe"],
   [/\b(installment|loan|debt|credit|card)\b/, "CreditCard"],
   [/\b(savings?|invest(ment)?s?)\b/, "Plant"],
   [/\b(education|school|tuition|books?|course)\b/, "Library"],

@@ -248,7 +248,7 @@ export function TransactionInspector({
               <summary><span className="txe-value">{tagSummary}</span><span className="txe-label">Tags<Icon name="ChevronDown" size={14} /></span></summary>
               {tagButtons}
             </details> : <p className="txe-row txe-static"><span className="txe-value muted">Tags couldn’t load. Existing tags are kept.</span></p>}
-            {draft.type === "expense" && <BudgetPicker month={entry.report_month} id={entry.id} value={draft.budget} demo={demo} className="txe-row" onChange={budget => change("budget", budget)}><span className="txe-label">Counts in</span></BudgetPicker>}
+            {draft.type === "expense" && <BudgetPicker month={draft.report_month} id={entry.id} value={draft.budget} demo={demo} className="txe-row" onChange={budget => change("budget", budget)}><span className="txe-label">Counts in</span></BudgetPicker>}
             <label className="txe-row"><span className="txe-label">{draft.type === "expense" ? "Paid with" : draft.type === "income" ? "Went to" : "From"}</span>
               <select className="txe-value" value={draft.account_id} onChange={event => change("account_id", event.target.value)}>
                 {accountChoices.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}

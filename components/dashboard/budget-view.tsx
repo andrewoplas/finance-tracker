@@ -24,6 +24,8 @@ export type BudgetsStatus = "ok" | "missing" | "error" | "loading";
 type Named = { id: string; name: string };
 type Rule = { tag_ids: string[]; words: string[] };
 type Draft = { id?: string; kind: "budget" | "wallet"; name: string; amount: string; period: "monthly" | "yearly"; from_month: string; move_start?: boolean; tag_ids: string[]; words: string[]; category_ids: string[]; more_rules: Rule[] };
+/** The category a wallet was limited to is gone: saving it without one would let every category in. */
+const lostCategories = (budget: SpendingBudget, known: Named[]) => budget.category_ids.length > 0 && !budget.category_ids.some(id => known.some(c => c.id === id));
 
 const monthTitle = (month: string, today: string) => new Intl.DateTimeFormat("en-US", {
   month: "long", year: month.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric", timeZone: "UTC",
@@ -53,6 +55,7 @@ export function BudgetView({ month, today, entries, tags, categories, budgets, s
   if (loaded !== budgets) { setLoaded(budgets); setData(budgets); }
   const [open, setOpen] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [needsCategory, setNeedsCategory] = useState(false);
   const [archiving, setArchiving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -109,13 +112,14 @@ export function BudgetView({ month, today, entries, tags, categories, budgets, s
   // An ordinary change can't reach back before the budget's own first month.
   const starts = draft?.id && !draft.move_start ? all.find(b => b.id === draft.id)?.starts : undefined;
   const earliest = starts && starts > current ? starts : current;
-  const create = (kind: Draft["kind"]) => setDraft({
+  const create = (kind: Draft["kind"]) => { setNeedsCategory(false); setDraft({
     kind, name: "", amount: "", period: kind === "wallet" ? "yearly" : "monthly", from_month: changeFrom, tag_ids: [], words: [], more_rules: [],
     // Wallets are for flexible spending, so bills logged under a fixed category stay out.
     category_ids: kind === "wallet" ? categories.filter(c => c.type !== "income" && !/fixed/i.test(c.name)).map(c => c.id) : [],
-  });
+  }); };
   const edit = (budget: SpendingBudget) => {
     setError(""); setArchiving(null);
+    setNeedsCategory(lostCategories(budget, categories));
     // Before a budget begins, changing its first version edits the start itself.
     const beforeStart = budget.starts > current && budget.from_month === budget.starts;
     setDraft({
@@ -209,7 +213,7 @@ export function BudgetView({ month, today, entries, tags, categories, budgets, s
           <DialogTitle>{draft?.id ? `Change ${all.find(b => b.id === draft.id)?.name ?? draft.kind}` : `New ${draft?.kind ?? "budget"}`}</DialogTitle>
           <DialogDescription>{draft?.move_start ? `This ${draft.kind} hasn’t started yet.` : draft?.id ? "Earlier months stay the same." : draft?.kind === "wallet" ? "A yearly amount to spend down. It isn’t an account, and no money moves." : "Entries are matched by tag, by words in their name, or both."}</DialogDescription>
         </DialogHeader>
-        {draft && <BudgetForm key={draft.id ?? "new"} draft={draft} tags={tags} categories={categories} busy={busy} failure={error} earliest={earliest}
+        {draft && <BudgetForm key={draft.id ?? "new"} draft={draft} tags={tags} categories={categories} needsCategory={needsCategory} busy={busy} failure={error} earliest={earliest}
           started={!!draft.id && !draft.move_start}
           onSave={save} onCancel={() => setDraft(null)} />}
       </DialogContent>
@@ -266,8 +270,8 @@ function EntryList({ entries, budgets, busy, canMove, onMove, buffer, big }: {
   </li>)}</ul>;
 }
 
-function BudgetForm({ draft, tags, categories, busy, failure, started, earliest, onSave, onCancel }: {
-  draft: Draft; tags: Named[]; categories: (Named & { type?: string })[]; busy: boolean; failure: string; started: boolean; earliest: string; onSave: (draft: Draft) => void; onCancel: () => void;
+function BudgetForm({ draft, tags, categories, needsCategory, busy, failure, started, earliest, onSave, onCancel }: {
+  draft: Draft; tags: Named[]; categories: (Named & { type?: string })[]; needsCategory: boolean; busy: boolean; failure: string; started: boolean; earliest: string; onSave: (draft: Draft) => void; onCancel: () => void;
 }) {
   const [values, setValues] = useState(draft);
   const [words, setWords] = useState(draft.words.join(", "));
@@ -287,6 +291,7 @@ function BudgetForm({ draft, tags, categories, busy, failure, started, earliest,
     const rules = more.map(rule => ({ tag_ids: rule.tags, words: split(rule.words) })).filter(rule => rule.tag_ids.length + rule.words.length > 0);
     if (!values.name.trim()) return setProblem(`Give the ${draft.kind} a name.`);
     if (!amount) return setProblem("Type an amount above zero, like 8000 or 1250.50.");
+    if (needsCategory && !values.category_ids.length) return setProblem("This wallet’s category was deleted. Choose which categories count.");
     if (!wallet && !values.tag_ids.length && !list.length) return setProblem("Choose a tag or type a word, so entries can be matched.");
     setProblem("");
     onSave({ ...values, name: values.name.trim(), amount, words: list, more_rules: rules });

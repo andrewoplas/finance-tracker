@@ -26,7 +26,7 @@ Named monthly or yearly budgets, on the Budget page, Today, the REST API, MCP an
     "from_month": "2027-02", "tag_ids": ["<tag id>"], "words": [] }
   ```
 
-  For one month only, save the new amount from that month, then the old one from the next. `"move_start": true` moves the first month of a budget that hasn't begun.
+  A change lasts until the next one already saved for a later month. For one month only, read the next month first: if its `from_month` is that same month, it already has its own change, so save only the one month; otherwise save the new amount for the month, then the old one from the next. `"move_start": true` moves the first month of a budget that hasn't begun.
 - Stop a budget from this month: `{ "action": "archive_budget", "id": "<budget id>" }`. It can't be undone.
 
 ## Widget link

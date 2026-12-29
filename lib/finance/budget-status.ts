@@ -41,10 +41,10 @@ export const budgetFields = {
   id: z.uuid().optional().describe("Leave out for a new budget; give it to change that budget"),
   name: z.string().trim().min(1).max(60),
   amount: amountSchema, period: z.enum(["monthly", "yearly"]),
-  from_month: monthOnly.describe("First month these values apply to. A change can't reach into a past month"),
-  move_start: z.boolean().optional().describe("Only for a budget that hasn't begun: move its first month to from_month"),
-  tag_ids: z.array(z.uuid()).max(50).describe("An entry must have one of these tags; empty means any"),
-  words: z.array(z.string().trim().min(1).max(60)).max(50).describe("The entry's name must contain one of these; empty means any"),
+  from_month: monthOnly.describe("First month these values apply to, until the next change already saved. A change can't reach into a past month"),
+  move_start: z.boolean().optional().describe("Only with an id, for a budget that hasn't begun: move its first month to from_month"),
+  tag_ids: z.array(z.uuid()).max(50).describe("An entry must have one of these tags; empty means any. Give at least one tag or word"),
+  words: z.array(z.string().trim().min(1).max(60)).max(50).describe("The entry's name must contain one of these; empty means any. Give at least one tag or word"),
 };
 export const hasBudgetRule = (value: { tag_ids: string[]; words: string[] }) => value.tag_ids.length + value.words.length > 0;
 export const BUDGET_RULE_NEEDED = "Choose a tag or type a word, so entries can be matched";

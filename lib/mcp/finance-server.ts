@@ -48,10 +48,10 @@ export function financeToolHandler(dispatch: FinanceDispatch, origin: string | n
       }
     }
     const reads = [
-      ['finance_context', 'context', 'Read owned accounts, wallets, categories and Manila date context.', z.object({}).strict()],
+      ['finance_context', 'context', 'Read owned accounts, wallets, categories, tags and Manila date context.', z.object({}).strict()],
       ['finance_search', 'search', 'Read complete bounded ledger activity for one report month.', z.object({ month: monthOnly }).strict()],
       ['finance_report', 'report', 'Deterministic monthly report; transfers and collections are distinct from earned income.', z.object({ month: monthOnly }).strict()],
-      ['finance_budgets', 'budgets', 'Spent and left for each budget in a month (yearly budgets: January up to that month). Pass budget (an id from this tool, or "none") to also list the entries counted in it. To move an entry, amend it with "budget" set to a budget id, "none" or "auto". To add or change a budget, use save_budget with every field: copy the ones that stay from here, and pass its id or it is a new budget. To stop one, use archive_budget. All of these go through finance_preview then finance_commit. A budget that starts later only shows from its first month.', z.object({ month: monthOnly, budget: budgetFilter.optional() }).strict()],
+      ['finance_budgets', 'budgets', 'Spent and left for each budget in a month (yearly budgets: January up to that month). Pass budget (an id from this tool, or "none") to also list the entries counted in it. To move an entry, amend it with "budget" set to a budget id, "none" or "auto". To add or change a budget, use save_budget with every field: copy the ones that stay from here, and pass its id or it is a new budget. A change lasts until the next one already saved; a month where from_month is that same month has its own change. For one month only, first read the next month: if it has no change of its own, save the new values for the one month, then the old values from the next; if it has one, save only the first. To stop a budget, use archive_budget. All of these go through finance_preview then finance_commit. A budget that starts later only shows from its first month.', z.object({ month: monthOnly, budget: budgetFilter.optional() }).strict()],
       ['finance_audit', 'audit', 'Read owned transaction history needed to select a revision-safe undo.', z.object({ id: z.uuid() }).strict()],
     ] as const;
     for (const [name, action, description, inputSchema] of reads) server.registerTool(name, {

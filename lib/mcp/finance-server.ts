@@ -51,14 +51,14 @@ export function financeToolHandler(dispatch: FinanceDispatch, origin: string | n
       ['finance_context', 'context', 'Read owned accounts, wallets, categories and Manila date context.', z.object({}).strict()],
       ['finance_search', 'search', 'Read complete bounded ledger activity for one report month.', z.object({ month: monthOnly }).strict()],
       ['finance_report', 'report', 'Deterministic monthly report; transfers and collections are distinct from earned income.', z.object({ month: monthOnly }).strict()],
-      ['finance_budgets', 'budgets', 'Spent and left for each budget in a month (yearly budgets: January up to that month). Pass budget (an id from this tool, or "none") to also list the entries counted in it. To move an entry, amend it with "budget" set to a budget id, "none" or "auto", through finance_preview then finance_commit.', z.object({ month: monthOnly, budget: budgetFilter.optional() }).strict()],
+      ['finance_budgets', 'budgets', 'Spent and left for each budget in a month (yearly budgets: January up to that month). Pass budget (an id from this tool, or "none") to also list the entries counted in it. To move an entry, amend it with "budget" set to a budget id, "none" or "auto". To add or change a budget, use save_budget with every field: copy the ones that stay from here, and pass its id or it is a new budget. To stop one, use archive_budget. All of these go through finance_preview then finance_commit. A budget that starts later only shows from its first month.', z.object({ month: monthOnly, budget: budgetFilter.optional() }).strict()],
       ['finance_audit', 'audit', 'Read owned transaction history needed to select a revision-safe undo.', z.object({ id: z.uuid() }).strict()],
     ] as const;
     for (const [name, action, description, inputSchema] of reads) server.registerTool(name, {
       description, inputSchema, annotations: { readOnlyHint: true, openWorldHint: false },
     }, async (args: Record<string, unknown>) => invoke(action, args));
     server.registerTool('finance_preview', {
-      description: 'Validate and preview an operation without writes. Covers create, amend, reverse, undo, staged import and settlement workflows. Show the result to the user before commit. Digest is integrity, not user consent.',
+      description: 'Validate and preview an operation without writes. Covers create, amend, reverse, undo, budgets (save_budget, archive_budget), staged import and settlement workflows. Show the result to the user before commit. Digest is integrity, not user consent.',
       inputSchema: requestSchema, annotations: { readOnlyHint: true, openWorldHint: false },
     }, async args => invoke('preview', args, true));
     server.registerTool('finance_commit', {

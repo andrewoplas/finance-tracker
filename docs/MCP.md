@@ -16,12 +16,12 @@ Both use the official `@modelcontextprotocol/server` 2.3.1 SDK, serve modern `20
 | `finance_context` | Empty object | Owned accounts, wallets, categories, tags, currency/date context | read |
 | `finance_search` | `month` | Complete bounded activity for one report month | read |
 | `finance_report` | `month` | Deterministic monthly totals | read |
-| `finance_budgets` | `month`, optional `budget` | Spent and left per budget; with `budget`, the entries counted in it ([BUDGETS.md](BUDGETS.md)) | read |
+| `finance_budgets` | `month`, optional `budget` | Spent and left per budget; each one's rule; with `budget`, the entries counted in it ([BUDGETS.md](BUDGETS.md)) | read |
 | `finance_audit` | Transaction `id` | Owned audit history for revision-safe corrections | read |
 | `finance_preview` | `request_id`, `operation` | Validated canonical operation and digest; no writes | read |
 | `finance_commit` | Exact preview payload plus `digest` | Atomic shared financial operation | **write** |
 
-Input schemas come from the existing strict Zod contracts. Amend, reverse, undo, staged/committed imports, installment/shared workflows and reconciliation use their existing operation variants through preview/commit. Monetary strings and Manila/date-only semantics are unchanged. Financial failures are MCP tool results with `isError`; protocol failures are SDK protocol errors. Unknown keys, including any caller-supplied owner or user ID, are rejected. Tool annotations describe effects; they are not authorization.
+Input schemas come from the existing strict Zod contracts. Amend, reverse, undo, budgets (`save_budget`, `archive_budget`), staged/committed imports, installment/shared workflows and reconciliation use their existing operation variants through preview/commit. Monetary strings and Manila/date-only semantics are unchanged. Financial failures are MCP tool results with `isError`; protocol failures are SDK protocol errors. Unknown keys, including any caller-supplied owner or user ID, are rejected. Tool annotations describe effects; they are not authorization.
 
 ## Remote mode (`/api/mcp/remote`)
 

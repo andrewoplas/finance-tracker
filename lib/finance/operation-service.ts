@@ -2,6 +2,10 @@ import { requestSchema } from './contracts';
 import { createHash } from 'node:crypto';
 import { logServerError } from "@/lib/server/log-error";
 const json = (body: unknown, status = 200) => Response.json(body, {status, headers: {'Cache-Control':'no-store'}});
+const warning = (action: string) =>
+  action === "save_budget" ? "Saving sets the whole budget from from_month on: amount, period, tags and words. A new name shows in every month. Months already past stay as they were."
+  : action === "archive_budget" ? "The budget stops from this month and can't be brought back; a new one can take its name. Earlier months keep it."
+  : "Confirm account, dates, allocation and amount before committing. Ownership and revisions are checked atomically at commit.";
 export type CommitFinancial = (args: {request_id: string; operation: unknown}) => Promise<{data: unknown; error: {code: string; message: string} | null}>;
 export async function financialOperation(action: string, body: unknown, previewDigest: string | null, commit: CommitFinancial) {
   const parsed = requestSchema.safeParse(body);
@@ -21,7 +25,7 @@ export async function financialOperation(action: string, body: unknown, previewD
       operation: payload.operation,
       digest,
       warnings: [
-        "Confirm account, dates, allocation and amount before committing. Ownership and revisions are checked atomically at commit.",
+        warning(payload.operation.action),
       ],
       persisted: false,
     });

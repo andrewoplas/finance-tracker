@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { decimal, monthOnly } from "./core";
+import { amountSchema, decimal, monthOnly } from "./core";
 import { formatSpendingTotal } from "./spending-link";
 import { daysInMonth } from "./today";
 
@@ -33,6 +33,21 @@ export type SpendingBudget = z.infer<typeof budgetRow>;
 export type BudgetEntry = z.infer<typeof budgetEntry>;
 /** What an entry's `budget` field accepts: the rules, no budget, or a budget id. */
 export type BudgetChoice = "auto" | "none" | (string & {});
+
+/** What saving a budget takes, from the Budget page, the API and MCP. With an `id`
+ * it changes that budget from `from_month` on; `move_start` moves the first month
+ * of one that hasn't begun. */
+export const budgetFields = {
+  id: z.uuid().optional().describe("Leave out for a new budget; give it to change that budget"),
+  name: z.string().trim().min(1).max(60),
+  amount: amountSchema, period: z.enum(["monthly", "yearly"]),
+  from_month: monthOnly.describe("First month these values apply to. A change can't reach into a past month"),
+  move_start: z.boolean().optional().describe("Only for a budget that hasn't begun: move its first month to from_month"),
+  tag_ids: z.array(z.uuid()).max(50).describe("An entry must have one of these tags; empty means any"),
+  words: z.array(z.string().trim().min(1).max(60)).max(50).describe("The entry's name must contain one of these; empty means any"),
+};
+export const hasBudgetRule = (value: { tag_ids: string[]; words: string[] }) => value.tag_ids.length + value.words.length > 0;
+export const BUDGET_RULE_NEEDED = "Choose a tag or type a word, so entries can be matched";
 
 export type BudgetProgressState = "on_track" | "close" | "over";
 export const stateLabel: Record<BudgetProgressState, string> = { on_track: "On track", close: "Close", over: "Over" };
@@ -92,7 +107,9 @@ export function budgetsReply(value: unknown, today: string, filter?: string) {
   const { outside } = status;
   return {
     month: status.month, today, currency: "PHP",
-    budgets: status.budgets.map(b => ({ id: b.id, ...budgetJson(b, status.month, today), count: b.count })),
+    budgets: status.budgets.map(b => ({ id: b.id, ...budgetJson(b, status.month, today), count: b.count,
+      // The rule in force, so a change can send back what should stay.
+      from_month: b.from_month, starts: b.starts, tag_ids: b.tag_ids, words: b.words })),
     not_in_a_budget: { spent: decimal(outside.spent), to_check: decimal(outside.to_check), count: outside.count },
     ...(filter ? {
       entries: (status.entries ?? []).filter(e => e.budget_id === (filter === "none" ? null : filter)).map(e => ({

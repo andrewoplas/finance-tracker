@@ -294,6 +294,69 @@ test("read API and MCP: spent and left per budget, entries on request, moving th
   } finally { await f.db.close(); }
 });
 
+test("MCP sets budgets: add, one-month change, archive, all through preview then commit", async () => {
+  const f = await withRules();
+  try {
+    const writer = await f.connect(writeKey), reader = await f.connect(readKey), stranger = await f.connect(otherKey);
+    const run = async (client: typeof writer, name: string, args: Record<string, unknown>) => {
+      const r = await client.callTool({ name, arguments: args });
+      const raw = (r.content as { text: string }[])[0].text;
+      return { error: !!r.isError, value: raw.startsWith("{") ? JSON.parse(raw) : { error: raw } };
+    };
+    const prepare = async (operation: object) => {
+      const { error, value } = await run(reader, "finance_preview", { request_id: randomUUID(), operation });
+      assert.equal(error, false, JSON.stringify(value));
+      return { request_id: value.request_id, operation: value.operation, digest: value.digest };
+    };
+    const commit = async (operation: object, client = writer) => run(client, "finance_commit", await prepare(operation));
+    const budget = async (name: string, month: string) => (await run(reader, "finance_budgets", { month })).value.budgets.find((b: { name: string }) => b.name === name);
+
+    // Add: nothing is saved by a preview or a read key, and a retry doesn't add a second one.
+    const coffee = { action: "save_budget", name: "Coffee", amount: "1500", period: "monthly", from_month: "2027-01", tag_ids: [], words: ["Starbucks"] };
+    const payload = await prepare(coffee);
+    const refused = await run(reader, "finance_commit", payload);
+    assert.equal(refused.error, true); assert.match(refused.value.error, /read-only/);
+    assert.equal(await budget("Coffee", "2027-01"), undefined);
+    const saved = await run(writer, "finance_commit", payload);
+    assert.equal(saved.error, false, JSON.stringify(saved.value));
+    assert.deepEqual((await run(writer, "finance_commit", payload)).value, saved.value);
+    const id = saved.value.result.budget_id;
+    const read = await budget("Coffee", "2027-01");
+    assert.deepEqual([read.id, read.amount, read.from_month, read.starts, read.tag_ids, read.words], [id, "1500.00", "2027-01", "2027-01", [], ["starbucks"]]);
+
+    // A change built from what finance_budgets returned: March only, other months and the rule stay.
+    const eating = await budget("Eating out", "2027-01");
+    const same = { action: "save_budget", id: eating.id, name: eating.name, period: eating.period, tag_ids: eating.tag_ids, words: eating.words };
+    assert.equal((await commit({ ...same, amount: "15000", from_month: "2027-03" })).error, false);
+    assert.equal((await commit({ ...same, amount: eating.amount, from_month: "2027-04" })).error, false);
+    for (const [m, amount] of [["2027-02", "10000.00"], ["2027-03", "15000.00"], ["2027-04", "10000.00"]]) assert.equal((await budget("Eating out", m)).amount, amount, m);
+    assert.deepEqual((await budget("Eating out", "2027-03")).tag_ids, [food]);
+
+    // Refusals say why and save nothing.
+    for (const [change, message] of [
+      [{ ...coffee, name: "coffee" }, /already have a budget with that name/],
+      [{ ...coffee, name: "Tea", tag_ids: [theirs] }, /one of your tags/],
+      [{ ...coffee, id, from_month: "2020-01" }, /Past months/],
+    ] as const) {
+      const r = await commit(change);
+      assert.equal(r.error, true); assert.match(r.value.error, message);
+    }
+    for (const operation of [{ ...coffee, words: [] }, { ...coffee, amount: "0" }, { ...coffee, user_id: other }, { action: "archive_budget" }])
+      assert.equal((await run(writer, "finance_preview", { request_id: randomUUID(), operation })).error, true, JSON.stringify(operation));
+
+    // Another owner's key can't change or archive it.
+    for (const operation of [{ ...coffee, id }, { action: "archive_budget", id }]) {
+      const r = await commit(operation, stranger);
+      assert.equal(r.error, true); assert.match(r.value.error, /Budget unavailable/);
+    }
+    assert.equal((await budget("Coffee", "2027-01")).amount, "1500.00");
+    const archived = await commit({ action: "archive_budget", id });
+    assert.deepEqual(archived.value.result, { budget_id: id, archived_from: f.now });
+    assert.equal(await budget("Coffee", "2027-01"), undefined);
+    await writer.close(); await reader.close(); await stranger.close();
+  } finally { await f.db.close(); }
+});
+
 test("widget links: budget names and totals only, one kind of link per address, revocable and rate limited", async () => {
   const f = await setup();
   try {

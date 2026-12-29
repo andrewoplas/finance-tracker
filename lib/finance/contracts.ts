@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BUDGET_RULE_NEEDED, budgetFields, hasBudgetRule } from "./budget-status";
 import { expenseWriteSchema, entrySchema, dateOnly, monthOnly, amountSchema } from "./core";
 const signedAmount = z.string().regex(/^-?(0|[1-9]\d{0,9})(\.\d{1,2})?$/);
 const target = { id: z.uuid(), expected_revision: z.number().int().positive() };
@@ -139,6 +140,11 @@ export const operationSchema = z.discriminatedUnion("action", [
       expected_audit_id: z.string().regex(/^\d+$/),
     })
     .strict(),
+  z
+    .object({ action: z.literal("save_budget"), ...budgetFields })
+    .strict()
+    .refine(hasBudgetRule, BUDGET_RULE_NEEDED),
+  z.object({ action: z.literal("archive_budget"), id: z.uuid() }).strict(),
 ]);
 export const requestSchema = z
   .object({ request_id: z.uuid(), operation: operationSchema })

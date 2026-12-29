@@ -288,7 +288,7 @@
       "get": {
         "operationId": "monthlyBudgets",
         "summary": "Spent and left for each budget in a month",
-        "description": "Yearly budgets add up January to the given month. Pass budget to also list the entries counted in it. To move an entry, amend it with its \"budget\" field set to a budget id, \"none\" or \"auto\".",
+        "description": "Yearly budgets add up January to the given month. Pass budget to also list the entries counted in it. To move an entry, amend it with its \"budget\" field set to a budget id, \"none\" or \"auto\". To add or change a budget, use the save_budget operation with every field, copying the ones that stay from here; to stop one, archive_budget.",
         "x-openai-isConsequential": false,
         "parameters": [
           {
@@ -493,7 +493,7 @@
       "post": {
         "operationId": "previewOperation",
         "summary": "Validate and preview any finance operation without writing",
-        "description": "Create, amend, reverse, undo, staged import, installments, receivables and reconciliation. Show the result to the user. Returns the canonical operation and a digest for commit.",
+        "description": "Create, amend, reverse, undo, budgets (save_budget, archive_budget), staged import, installments, receivables and reconciliation. Show the result to the user. Returns the canonical operation and a digest for commit.",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -1748,6 +1748,94 @@
                   "expected_audit_id"
                 ],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "save_budget"
+                  },
+                  "id": {
+                    "description": "Leave out for a new budget; give it to change that budget",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "amount": {
+                    "type": "string"
+                  },
+                  "period": {
+                    "type": "string",
+                    "enum": [
+                      "monthly",
+                      "yearly"
+                    ]
+                  },
+                  "from_month": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                    "description": "First month these values apply to. A change can't reach into a past month"
+                  },
+                  "move_start": {
+                    "description": "Only for a budget that hasn't begun: move its first month to from_month",
+                    "type": "boolean"
+                  },
+                  "tag_ids": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "description": "An entry must have one of these tags; empty means any"
+                  },
+                  "words": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    },
+                    "description": "The entry's name must contain one of these; empty means any"
+                  }
+                },
+                "required": [
+                  "action",
+                  "name",
+                  "amount",
+                  "period",
+                  "from_month",
+                  "tag_ids",
+                  "words"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "archive_budget"
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "action",
+                  "id"
+                ],
+                "additionalProperties": false
               }
             ]
           }
@@ -2803,6 +2891,94 @@
                   "action",
                   "id",
                   "expected_audit_id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "save_budget"
+                  },
+                  "id": {
+                    "description": "Leave out for a new budget; give it to change that budget",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "amount": {
+                    "type": "string"
+                  },
+                  "period": {
+                    "type": "string",
+                    "enum": [
+                      "monthly",
+                      "yearly"
+                    ]
+                  },
+                  "from_month": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                    "description": "First month these values apply to. A change can't reach into a past month"
+                  },
+                  "move_start": {
+                    "description": "Only for a budget that hasn't begun: move its first month to from_month",
+                    "type": "boolean"
+                  },
+                  "tag_ids": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "description": "An entry must have one of these tags; empty means any"
+                  },
+                  "words": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    },
+                    "description": "The entry's name must contain one of these; empty means any"
+                  }
+                },
+                "required": [
+                  "action",
+                  "name",
+                  "amount",
+                  "period",
+                  "from_month",
+                  "tag_ids",
+                  "words"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "archive_budget"
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "action",
+                  "id"
                 ],
                 "additionalProperties": false
               }

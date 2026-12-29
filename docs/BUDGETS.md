@@ -13,12 +13,21 @@ Named monthly or yearly budgets, on the Budget page, Today, the REST API, MCP an
 
 ## Changes over time
 
-`spending_budget_versions` holds amount, period, rule and order per start month. A month uses the latest version that had started by then, so a change never rewrites an earlier month. Changes already set for a later month stay too. `save_spending_budget` and `archive_spending_budget` are the only writes. Neither changes an existing budget in a month already past. A new budget may start in a past month, for one entered late; it goes last, so it only takes spending no other budget had. Renaming applies everywhere.
+`spending_budget_versions` holds amount, period, rule and order per start month. A month uses the latest version that had started by then, so a change never rewrites an earlier month. Changes already set for a later month stay too. `save_spending_budget` and `archive_spending_budget` are the only writes; the Budget page calls them directly, the API and MCP through `commit_financial_operation`. Neither changes an existing budget in a month already past. A new budget may start in a past month, for one entered late; it goes last, so it only takes spending no other budget had. Renaming applies everywhere.
 
 ## API
 
 - Read: `GET /api/v1/app/budgets?month=YYYY-MM[&budget=<id>|none]`, MCP `finance_budgets`. See [API.md](API.md).
 - Move an entry: `create` or `amend` with `"budget": "<id>" | "none" | "auto"` through preview then commit. Leaving it out of an amend keeps the current choice.
+- Add or change a budget (preview then commit, write key). Without `id` it is a new budget. Every field is set from `from_month` on, so copy the ones that stay from the read reply:
+
+  ```json
+  { "action": "save_budget", "id": "<budget id>", "name": "Eating out", "amount": "12000", "period": "monthly",
+    "from_month": "2027-02", "tag_ids": ["<tag id>"], "words": [] }
+  ```
+
+  For one month only, save the new amount from that month, then the old one from the next. `"move_start": true` moves the first month of a budget that hasn't begun.
+- Stop a budget from this month: `{ "action": "archive_budget", "id": "<budget id>" }`. It can't be undone.
 
 ## Widget link
 
@@ -35,4 +44,4 @@ Settings → Connections → Widget links, choose "Budgets: spent and left". `GE
 
 ## Release
 
-Apply the migration before deploying; until then the Budget page says it needs a database update. The live app keeps working on the new schema. `tag_budgets` is no longer read by the app.
+Apply `20261230000000_budget_operations.sql` for budget changes over the API and MCP; until then committing one is refused with "Unsupported operation" and nothing is written. For `20261229000000_spending_budgets.sql`: apply the migration before deploying; until then the Budget page says it needs a database update. The live app keeps working on the new schema. `tag_budgets` is no longer read by the app.

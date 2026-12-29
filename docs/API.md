@@ -33,7 +33,7 @@ Both surfaces call one shared handler (`apiDispatch` in `lib/api/finance-api.ts`
 | `POST /api/v1/app/preview` | `finance_preview` | `{request_id, operation}` | read |
 | `POST /api/v1/app/commit` | `finance_commit` | `{request_id, operation, digest}` | **write** |
 
-- `operation` is any variant of the strict Zod contract (`lib/finance/contracts.ts`): create, amend, reverse, undo, staged and committed imports, installments, receivables, settlements and reconciliation. Unknown fields are rejected. Monetary values are strings, and dates are Manila date-only.
+- `operation` is any variant of the strict Zod contract (`lib/finance/contracts.ts`): create, amend, reverse, undo, budgets, staged and committed imports, installments, receivables, settlements and reconciliation. Unknown fields are rejected. Monetary values are strings, and dates are Manila date-only.
 - Preview validates and returns the canonical operation and a SHA-256 `digest`, and writes nothing. Commit recomputes the digest and refuses a mismatch (409). It then runs `commit_financial_operation` as the key owner, which provides idempotency per `request_id`, owner checks on every referenced row, revisions, audit and atomic rollback.
 - On a timeout or 503, retry the identical commit. A replay returns the original result without new rows. Never invent a new `request_id` for an uncertain write.
 - REST limits: JSON bodies up to 100,000 bytes, query parameters exactly as listed (unknown or repeated parameters get 400), and `digest` only on commit. The schema is published at `/finance-api.json` (OpenAPI 3.1, `bearerAuth`), generated from the Zod contracts by `npm run api:schema`.

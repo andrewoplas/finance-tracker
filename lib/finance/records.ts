@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/supabase';
-import { amountSchema, dateOnly, monthOnly } from './core';
+import { BUDGET_RULE_NEEDED, budgetFields, hasBudgetRule } from './budget-status';
+import { amountSchema, dateOnly } from './core';
 import { logServerError } from '@/lib/server/log-error';
 
 /**
@@ -29,12 +30,8 @@ export const recordInput = z.discriminatedUnion('op', [
   // Monthly limit per tag (Budget page). One per tag: setting again changes the amount.
   z.object({ op: z.literal('tagBudget.set'), tag_id: id, amount: amountSchema }).strict(),
   z.object({ op: z.literal('tagBudget.remove'), tag_id: id }).strict(),
-  // Named budgets (Budget page). Saving one with an id changes it from `from_month` on;
-  // `move_start` moves the first month of one that hasn't begun.
-  z.object({
-    op: z.literal('spendingBudget.save'), id: id.optional(), name, amount: amountSchema, period: z.enum(['monthly', 'yearly']),
-    from_month: monthOnly, move_start: z.boolean().optional(), tag_ids: z.array(id).max(50), words: z.array(z.string().trim().min(1).max(60)).max(50),
-  }).strict().refine(v => v.tag_ids.length + v.words.length > 0, 'Choose a tag or type a word, so entries can be matched'),
+  // Named budgets (Budget page).
+  z.object({ op: z.literal('spendingBudget.save'), ...budgetFields }).strict().refine(hasBudgetRule, BUDGET_RULE_NEEDED),
   z.object({ op: z.literal('spendingBudget.archive'), id }).strict(),
   z.object({
     op: z.literal('recurring.create'), account_id: id, category_id: id.nullable(),

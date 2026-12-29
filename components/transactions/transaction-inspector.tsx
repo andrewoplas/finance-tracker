@@ -7,6 +7,7 @@ import type { Operation } from "@/lib/finance/contracts";
 import { reviewedAmend, writableEntry, isRevisionConflict } from "@/lib/finance/amend";
 import { Icon } from "@/components/ui/icon";
 import { tagIcon } from "@/lib/finance/tag-icon";
+import { BudgetPicker } from "./budget-picker";
 type Audit = {
   id: string | number;
   before_row: Record<string, unknown> | null;
@@ -205,6 +206,7 @@ export function TransactionInspector({
         </div>
         {draft.type === "expense" && <label className="workflow-field">Category (required)<select required value={draft.category_id ?? ""} onChange={event => change("category_id", event.target.value || null)}>{categoryOptions}</select></label>}
         {tagPicker}
+        {draft.type === "expense" && <BudgetPicker month={draft.report_month} value={draft.budget} demo={demo} className="workflow-field" onChange={budget => change("budget", budget)}>Counts in</BudgetPicker>}
         <details className="inspector-section">
           <summary><span>Dates & reporting</span><span className="inspector-summary-value">{reportMonth}{draft.bill_date || draft.paid_date ? " · Billing dates set" : ""}</span><Icon name="ChevronDown" size={16} /></summary>
           <div className="inspector-section-content">
@@ -246,6 +248,7 @@ export function TransactionInspector({
               <summary><span className="txe-value">{tagSummary}</span><span className="txe-label">Tags<Icon name="ChevronDown" size={14} /></span></summary>
               {tagButtons}
             </details> : <p className="txe-row txe-static"><span className="txe-value muted">Tags couldn’t load. Existing tags are kept.</span></p>}
+            {draft.type === "expense" && <BudgetPicker month={entry.report_month} id={entry.id} value={draft.budget} demo={demo} className="txe-row" onChange={budget => change("budget", budget)}><span className="txe-label">Counts in</span></BudgetPicker>}
             <label className="txe-row"><span className="txe-label">{draft.type === "expense" ? "Paid with" : draft.type === "income" ? "Went to" : "From"}</span>
               <select className="txe-value" value={draft.account_id} onChange={event => change("account_id", event.target.value)}>
                 {accountChoices.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}

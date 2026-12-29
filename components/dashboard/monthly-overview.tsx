@@ -168,7 +168,7 @@ export function MonthlyOverview({
           />}
           {view === "overview" && year && <SpendingInsights tags={data.tags} year={year} entries={reportEntries} month={month} today={manilaToday()} budget={budget} categories={transactionCategories} planHref={`${base}?month=${month}&view=analysis`} />}
           {isBudget && <BudgetView
-            month={month} today={today} entries={entries} tags={data.tags ?? []}
+            month={month} today={today} entries={entries} tags={data.tags ?? []} categories={transactionCategories}
             budgets={data.budgets ?? null} status={data.budgetsStatus ?? "loading"}
             demo={demo} onNotice={setNotice} onChanged={afterChange}
           />}

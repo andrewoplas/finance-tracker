@@ -288,7 +288,7 @@
       "get": {
         "operationId": "monthlyBudgets",
         "summary": "Spent and left for each budget in a month",
-        "description": "Yearly budgets add up from January. Pass budget to list its entries; amend an entry's \"budget\" to move it. To change a budget, use save_budget with every field, copying what stays. A change lasts until the next saved one: from_month equal to the month means that month has its own.",
+        "description": "Yearly budgets and yearly_wallets add up from January. Pass budget to list its entries; amend an entry's \"budget\" to move it. To change a budget, use save_budget with every field, copying what stays. A change lasts until the next saved one: from_month equal to the month means that month has its own.",
         "x-openai-isConsequential": false,
         "parameters": [
           {
@@ -1762,6 +1762,14 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
+                  "kind": {
+                    "description": "wallet: a yearly amount for several kinds of spending, only a number, not an account. Send it for every wallet, new or changed. Set once",
+                    "type": "string",
+                    "enum": [
+                      "budget",
+                      "wallet"
+                    ]
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,
@@ -1805,6 +1813,49 @@
                       "maxLength": 60
                     },
                     "description": "The entry's name must contain one of these; empty means any. Give at least one tag or word"
+                  },
+                  "category_ids": {
+                    "description": "Only entries in these categories; empty means any. Left out of a change, it stays",
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "more_rules": {
+                    "description": "Other ways in: an entry that fits any one of these also counts. Left out of a change, they stay",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "tag_ids": {
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
+                        "words": {
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60
+                          }
+                        }
+                      },
+                      "required": [
+                        "tag_ids",
+                        "words"
+                      ],
+                      "additionalProperties": false
+                    }
                   }
                 },
                 "required": [
@@ -2907,6 +2958,14 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
+                  "kind": {
+                    "description": "wallet: a yearly amount for several kinds of spending, only a number, not an account. Send it for every wallet, new or changed. Set once",
+                    "type": "string",
+                    "enum": [
+                      "budget",
+                      "wallet"
+                    ]
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,
@@ -2950,6 +3009,49 @@
                       "maxLength": 60
                     },
                     "description": "The entry's name must contain one of these; empty means any. Give at least one tag or word"
+                  },
+                  "category_ids": {
+                    "description": "Only entries in these categories; empty means any. Left out of a change, it stays",
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "more_rules": {
+                    "description": "Other ways in: an entry that fits any one of these also counts. Left out of a change, they stay",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "tag_ids": {
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
+                        "words": {
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60
+                          }
+                        }
+                      },
+                      "required": [
+                        "tag_ids",
+                        "words"
+                      ],
+                      "additionalProperties": false
+                    }
                   }
                 },
                 "required": [

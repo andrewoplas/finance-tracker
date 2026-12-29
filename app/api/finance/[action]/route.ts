@@ -1,5 +1,5 @@
 import { withVerifiedBalance } from "@/lib/finance/balances";
-import { budgetFilter, budgetsReply } from "@/lib/finance/budget-status";
+import { budgetChoices, budgetFilter, budgetsReply } from "@/lib/finance/budget-status";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { financialOperation } from "@/lib/finance/operation-service";
 import {
@@ -148,6 +148,18 @@ async function handleGet(
     }
     const reply = budgetsReply(data, manilaToday(), filter.data);
     return reply ? json(reply) : json({ error: "No such budget in this month" }, 404);
+  }
+  if (action === "budget-choices") {
+    // The entry form's "Counts in" picker: small reply, app session only.
+    const month = monthOnly.safeParse(url.searchParams.get("month"));
+    const id = z.uuid().optional().safeParse(url.searchParams.get("id") ?? undefined);
+    if (!month.success || !id.success) return json({ error: "Valid month and entry required" }, 400);
+    const { data, error } = await db.rpc("budget_month_status", { p_owner: user.id, p_month: month.data, p_entries: !!id.data });
+    if (error) {
+      logServerError("finance.budget-choices", error);
+      return json({ error: "Budgets unavailable" }, 503);
+    }
+    return json(budgetChoices(data, id.data ?? null));
   }
   if (action === "search" || action === "report") {
     const month = monthOnly.safeParse(url.searchParams.get("month"));

@@ -28,7 +28,7 @@ Both surfaces call one shared handler (`apiDispatch` in `lib/api/finance-api.ts`
 | `GET /api/v1/app/context` | `finance_context` | none | read |
 | `GET /api/v1/app/search?month=YYYY-MM` | `finance_search` | `month` | read |
 | `GET /api/v1/app/report?month=YYYY-MM` | `finance_report` | `month` | read |
-| `GET /api/v1/app/budgets?month=YYYY-MM` | `finance_budgets` | `month`, optional `budget` (id or `none`) to list its entries ([BUDGETS.md](BUDGETS.md)) | read |
+| `GET /api/v1/app/budgets?month=YYYY-MM` | `finance_budgets` | `month`, optional `budget` (a budget or wallet id, or `none`) to list its entries ([BUDGETS.md](BUDGETS.md)) | read |
 | `GET /api/v1/app/audit?id=<uuid>` | `finance_audit` | transaction `id` | read |
 | `POST /api/v1/app/preview` | `finance_preview` | `{request_id, operation}` | read |
 | `POST /api/v1/app/commit` | `finance_commit` | `{request_id, operation, digest}` | **write** |

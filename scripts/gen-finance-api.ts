@@ -49,7 +49,7 @@ export function generate() {
       '/api/v1/app/context': read('getContext', 'Owned accounts, wallets, categories, tags and Manila date', 'Call first to learn account, category and wallet ids.', []),
       '/api/v1/app/search': read('searchMonth', 'All ledger activity for one report month', 'Complete bounded list (up to 1,000 rows) for the month.', [month]),
       '/api/v1/app/report': read('monthlyReport', 'Deterministic monthly totals', 'Transfers and collections are distinct from earned income.', [month]),
-      '/api/v1/app/budgets': read('monthlyBudgets', 'Spent and left for each budget in a month', 'Yearly budgets add up from January. Pass budget to list its entries; amend an entry\'s "budget" to move it. To change a budget, use save_budget with every field, copying what stays. A change lasts until the next saved one: from_month equal to the month means that month has its own.', [
+      '/api/v1/app/budgets': read('monthlyBudgets', 'Spent and left for each budget in a month', 'Yearly budgets and yearly_wallets add up from January. Pass budget to list its entries; amend an entry\'s "budget" to move it. To change a budget, use save_budget with every field, copying what stays. A change lasts until the next saved one: from_month equal to the month means that month has its own.', [
         month,
         { name: 'budget', in: 'query', required: false, schema: jsonSchema(budgetFilter), description: 'A budget id from this operation, or none for spending outside every budget' },
       ]),

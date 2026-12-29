@@ -11,6 +11,15 @@ Named monthly or yearly budgets, on the Budget page, Today, the REST API, MCP an
 - Same basis as the monthly report's personal total: report month, own share, collections and deleted entries left out, billing installments in each bill's month. Entries still to check count, and `to_check` says how much that is.
 - A yearly budget adds up January to the month viewed. Nothing rolls over.
 
+## Yearly wallets
+
+A wallet is a budget row with `kind: "wallet"`: a yearly amount for several kinds of spending, full on 1 January. It is only a number. It isn't an account, holds no balance, and has nothing to do with the old, empty `wallets` table or `transactions.wallet_id`.
+
+- An entry counts in one place: a pick by hand, then a monthly budget, then a wallet, whatever their order in the list.
+- `category_ids` limits a wallet to those categories, so bills logged under Fixed Expenses stay out. `more_rules` adds other ways in, such as Gift with "langga" in the name.
+- A wallet with no tags, words or rules (a buffer) only holds what is picked by hand. When one exists, the Budget page suggests it for buys of ₱5,000 or more that a rule put in another wallet, except wallets for trips.
+- The API and widget list them in `yearly_wallets`, with `left_if_even`: what would be left if spending were even through the year. `save_budget` needs `kind: "wallet"` each time.
+
 ## Changes over time
 
 `spending_budget_versions` holds amount, period, rule and order per start month. A month uses the latest version that had started by then, so a change never rewrites an earlier month. Changes already set for a later month stay too. `save_spending_budget` and `archive_spending_budget` are the only writes; the Budget page calls them directly, the API and MCP through `commit_financial_operation`. Neither changes an existing budget in a month already past. A new budget may start in a past month, for one entered late; it goes last, so it only takes spending no other budget had. Renaming applies everywhere.
@@ -37,11 +46,12 @@ Settings → Connections → Widget links, choose "Budgets: spent and left". `GE
 { "month": "2027-01", "through": "2027-01-15", "currency": "PHP",
   "budgets": [{ "name": "Eating out", "period": "monthly", "amount": "10000.00", "spent": "4200.00", "left": "5800.00", "to_check": "0.00",
     "percent_used": 42, "percent_elapsed": 48, "state": "on_track",
-    "formatted": { "amount": "₱10,000.00", "spent": "₱4,200.00", "left": "₱5,800.00" } }] }
+    "formatted": { "amount": "₱10,000.00", "spent": "₱4,200.00", "left": "₱5,800.00" } }],
+  "yearly_wallets": [{ "name": "You", "period": "yearly", "amount": "150000.00", "spent": "3000.00", "left": "147000.00", "left_if_even": "143835.62", "…": "the same other fields" }] }
 ```
 
 `state` is `on_track`, `close` (80% or more) or `over`; `left` is negative when over. `?format=text` returns one line per budget. The link shows names and totals only, never entries, allows 60 requests a minute, and each link opens only the kind it was made for.
 
 ## Release
 
-Apply `20261230000000_budget_operations.sql` for budget changes over the API and MCP; until then committing one is refused with "Unsupported operation" and nothing is written. For `20261229000000_spending_budgets.sql`: apply the migration before deploying; until then the Budget page says it needs a database update. The live app keeps working on the new schema. `tag_budgets` is no longer read by the app.
+Apply `20261230010000_yearly_wallets.sql` before deploying wallets. The app before it keeps working on the new schema, and the new app without it shows budgets as before. Apply `20261230000000_budget_operations.sql` for budget changes over the API and MCP; until then committing one is refused with "Unsupported operation" and nothing is written. For `20261229000000_spending_budgets.sql`: apply the migration before deploying; until then the Budget page says it needs a database update. The live app keeps working on the new schema. `tag_budgets` is no longer read by the app.

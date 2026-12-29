@@ -10,7 +10,7 @@ import {activityDateLabel, activityTimeLabel} from "@/lib/finance/date-label";
 import { useRouter, useSearchParams } from "next/navigation";
 import { TransactionDialog } from "@/components/transactions/transaction-dialog";
 import { minor, manilaToday, type LedgerEntry } from "@/lib/finance/core";
-import type { HistoryRow, TagLimit } from "@/lib/finance/budget";
+import type { BudgetMonth } from "@/lib/finance/budget-status";
 import { TodayView, type Upcoming } from "./today-view";
 import { BudgetView, type BudgetsStatus } from "./budget-view";
 import { ActivityView } from "./activity-view";
@@ -31,13 +31,10 @@ export type OverviewData = {
   reportEntries?: LedgerEntry[];
   categories: { id: string; name: string; amount: string }[];
   transactionCategories?: { id: string; name: string; type?: string }[];
-  /** Monthly limits per tag; empty when there are none or they couldn't load. */
-  tagBudgets?: TagLimit[];
-  /** "missing" before the tag budgets migration is applied. */
+  /** The month's budgets; null when they couldn't load. Entries come with the Budget page only. */
+  budgets?: BudgetMonth | null;
+  /** "missing" before the budgets migration is applied. */
   budgetsStatus?: BudgetsStatus;
-  /** Budget extras: expense rows of the three months before this one (null when unavailable). */
-  ideasHistory?: HistoryRow[] | null;
-  ideaMonths?: string[];
   /** True when the page loaded Budget's extras; a local switch from another view refetches them. */
   budgetLoaded?: boolean;
   accounts: { id: string; name: string }[];
@@ -166,14 +163,13 @@ export function MonthlyOverview({
             month={month} today={today} now={data.now ?? data.loadedAt} displayName={data.displayName}
             entries={entries} reportEntries={reportEntries} tags={data.tags ?? []} accounts={data.accounts}
             categories={transactionCategories} upcoming={data.upcoming ?? []} history={data.spendingHistory ?? null}
-            budgets={data.tagBudgets ?? []}
+            budgets={data.budgets ?? null}
             netWorth={data.netWorth} needsLook={needsLook} demo={demo} onOpen={setSelected}
           />}
           {view === "overview" && year && <SpendingInsights tags={data.tags} year={year} entries={reportEntries} month={month} today={manilaToday()} budget={budget} categories={transactionCategories} planHref={`${base}?month=${month}&view=analysis`} />}
           {isBudget && <BudgetView
-            month={month} today={today} entries={reportEntries} tags={data.tags ?? []}
-            budgets={data.tagBudgets ?? []} status={data.budgetsStatus ?? "ok"}
-            history={data.ideasHistory ?? null} historyMonths={data.ideaMonths ?? []}
+            month={month} today={today} entries={entries} tags={data.tags ?? []}
+            budgets={data.budgets ?? null} status={data.budgetsStatus ?? "loading"}
             demo={demo} onNotice={setNotice} onChanged={afterChange}
           />}
           {view === "transactions" && <ActivityView

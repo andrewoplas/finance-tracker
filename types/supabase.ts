@@ -1135,6 +1135,82 @@ export type Database = {
           },
         ]
       }
+      spending_budget_versions: {
+        Row: {
+          budget_id: string
+          user_id: string
+          from_month: string
+          amount: number
+          period: "monthly" | "yearly"
+          position: number
+          tag_ids: string[]
+          words: string[]
+          created_at: string
+        }
+        Insert: {
+          budget_id: string
+          user_id: string
+          from_month: string
+          amount: number
+          period: "monthly" | "yearly"
+          position: number
+          tag_ids?: string[]
+          words?: string[]
+          created_at?: string
+        }
+        Update: {
+          budget_id?: string
+          user_id?: string
+          from_month?: string
+          amount?: number
+          period?: "monthly" | "yearly"
+          position?: number
+          tag_ids?: string[]
+          words?: string[]
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "spending_budget_versions_owner"
+            columns: ["user_id","budget_id"]
+            isOneToOne: false
+            referencedRelation: "spending_budgets"
+            referencedColumns: ["user_id","id"]
+          },
+        ]
+      }
+      spending_budgets: {
+        Row: {
+          id: string
+          user_id: string
+          name: string
+          archived_from: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          name: string
+          archived_from?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          name?: string
+          archived_from?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "spending_budgets_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       spending_links: {
         Row: {
           id: string
@@ -1148,6 +1224,7 @@ export type Database = {
           day_start: string
           day_count: number
           last_used_at: string | null
+          scope: "spending" | "budgets"
         }
         Insert: {
           id?: string
@@ -1161,6 +1238,7 @@ export type Database = {
           day_start?: string
           day_count?: number
           last_used_at?: string | null
+          scope?: "spending" | "budgets"
         }
         Update: {
           id?: string
@@ -1174,6 +1252,7 @@ export type Database = {
           day_start?: string
           day_count?: number
           last_used_at?: string | null
+          scope?: "spending" | "budgets"
         }
         Relationships: [
           {
@@ -1307,6 +1386,8 @@ export type Database = {
           personal_amount: number
           review_status: "pending" | "reviewed"
           tag_ids: string[]
+          budget_mode: "auto" | "manual" | "none"
+          budget_id: string | null
         }
         Insert: {
           id?: string
@@ -1332,6 +1413,8 @@ export type Database = {
           personal_amount?: number
           review_status?: "pending" | "reviewed"
           tag_ids?: string[]
+          budget_mode?: "auto" | "manual" | "none"
+          budget_id?: string | null
         }
         Update: {
           id?: string
@@ -1357,6 +1440,8 @@ export type Database = {
           personal_amount?: number
           review_status?: "pending" | "reviewed"
           tag_ids?: string[]
+          budget_mode?: "auto" | "manual" | "none"
+          budget_id?: string | null
         }
         Relationships: [
           {
@@ -1365,6 +1450,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "accounts"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_budget_owner"
+            columns: ["user_id","budget_id"]
+            isOneToOne: false
+            referencedRelation: "spending_budgets"
+            referencedColumns: ["user_id","id"]
           },
           {
             foreignKeyName: "transactions_category_id_fkey"
@@ -1549,6 +1641,9 @@ export type Database = {
     Functions: {
       advance_recurring_date: { Args: { d: string; frequency: string; anchor: number }; Returns: string }
       api_request: { Args: { p_key: string; p_action: string; p_args?: Json }; Returns: Json }
+      archive_spending_budget: { Args: { p_id: string }; Returns: string }
+      budget_link_status: { Args: { p_token: string }; Returns: Json }
+      budget_month_status: { Args: { p_owner: string; p_month: string; p_entries?: boolean }; Returns: Json }
       checkpoint_ai_sms: { Args: { p_token: string; p_request_id: string; p_hash: string; p_lease: string; p_action: string; p_state?: Json }; Returns: Json }
       commit_financial_operation: { Args: { request_id: string; operation: Json }; Returns: Json }
       dashboard_month_payload: { Args: { p_month: string; p_today: string; p_view?: string }; Returns: Json }
@@ -1561,6 +1656,7 @@ export type Database = {
       preview_quick_log: { Args: { p_text: string; p_date?: string }; Returns: Json }
       review_card_sms: { Args: { p_id: string; p_revision: number; p_action: string; p_values?: Json }; Returns: Json }
       review_quick_log: { Args: { p_id: string; p_revision: number; p_action: string; p_confirm_distinct?: boolean }; Returns: Json }
+      save_spending_budget: { Args: { p_values: Json }; Returns: string }
       spending_link_month_expenses: { Args: { p_token: string }; Returns: Json }
       submit_card_sms: { Args: { p_token: string; p_request_id: string; p_sms: string; p_received_at: string }; Returns: Json }
       submit_quick_log: { Args: { p_token: string; p_request_id: string; p_text: string; p_action: string; p_date?: string; p_digest?: string }; Returns: Json }

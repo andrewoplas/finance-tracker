@@ -1,0 +1,326 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+import { apiFixture, bank, foreign, other, otherKey, owner, readKey, remote, writeKey } from "./fixtures/api-db";
+import { financeRestApi } from "../lib/api/finance-api";
+import { budgetMonthSchema, type BudgetMonth } from "../lib/finance/budget-status";
+import { monthlyReport, type LedgerEntry } from "../lib/finance/core";
+
+const tag = (n: number) => `40000000-0000-4000-8000-00000000000${n}`;
+const [food, sports, motorcycle, trip, apparel, theirs] = [1, 2, 3, 4, 5, 9].map(tag);
+const card = "20000000-0000-4000-8000-000000000003";
+type Fixture = Awaited<ReturnType<typeof apiFixture>>;
+
+/** Runs as a signed-in user, the way PostgREST does. */
+async function as<T>(db: Fixture["db"], user: string, run: () => Promise<T>) {
+  await db.exec(`select set_config('request.jwt.claim.sub','${user}',false);set role authenticated;`);
+  try { return await run(); } finally { await db.exec("reset role;select set_config('request.jwt.claim.sub','',false);"); }
+}
+const shift = (month: string, by: number) => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7) - 1 + by, 1)).toISOString().slice(0, 7);
+
+async function setup() {
+  const f = await apiFixture();
+  const { db } = f;
+  // Supabase grants these to signed-in users by default; row-level security limits the rows.
+  await db.exec("grant select on transactions,workflow_transactions,installment_plans,installment_items to authenticated;");
+  await db.query("insert into accounts(id,user_id,name,type,balance) values($1,$2,'Card','credit-card',0)", [card, owner]);
+  for (const [id, name, user] of [[food, "Food", owner], [sports, "Sports", owner], [motorcycle, "Motorcycle", owner], [trip, "Trip (Total)", owner], [apparel, "Apparel", owner], [theirs, "Food", other]])
+    await db.query("insert into tags(id,user_id,name) values($1,$2,$3)", [id, user, name]);
+  const save = (values: Record<string, unknown>, user = owner) => as(db, user, async () =>
+    (await db.query<{ id: string }>("select save_spending_budget($1::jsonb) id", [JSON.stringify(values)])).rows[0].id);
+  const archive = (id: string, user = owner) => as(db, user, () => db.query("select archive_spending_budget($1)", [id]));
+  const commit = (operation: unknown, user = owner) => as(db, user, async () =>
+    (await db.query<{ r: unknown }>("select commit_financial_operation($1,$2::jsonb) r", [randomUUID(), JSON.stringify(operation)])).rows[0].r);
+  const entry = (description: string, amount: string, tags: string[], date: string, more = {}) => ({
+    account_id: bank, category_id: f.category, wallet_id: null, type: "expense", amount, description, date, report_month: date.slice(0, 7),
+    bill_date: null, paid_date: null, to_account_id: null, attribution: "personal", personal_amount: "0", review_status: "reviewed", tag_ids: tags, ...more,
+  });
+  const add = async (...args: Parameters<typeof entry>) => {
+    const row = (await commit({ action: "create", entries: [entry(...args)] }) as { id: string; revision: number }[])[0];
+    return { ...row, entry: entry(...args) };
+  };
+  const status = async (month: string, user = owner): Promise<BudgetMonth> => as(db, user, async () =>
+    budgetMonthSchema.parse((await db.query<{ r: unknown }>("select budget_month_status($1,$2,true) r", [user, month])).rows[0].r));
+  /** Which budget each entry of a month landed in, by name. */
+  const landed = async (month: string) => {
+    const s = await status(month), names = new Map(s.budgets.map(b => [b.id, b.name]));
+    return Object.fromEntries(s.entries!.map(e => [e.description, e.budget_id ? names.get(e.budget_id) : null]));
+  };
+  const today = (await db.query<{ d: string }>("select to_char(now() at time zone 'Asia/Manila','YYYY-MM') d")).rows[0].d;
+  return { ...f, save, archive, commit, entry, add, status, landed, now: today };
+}
+const rules = (from_month: string) => [
+  { name: "Trips", amount: "80000", period: "yearly", tag_ids: [trip], words: [], from_month },
+  { name: "Foodpanda", amount: "3000", period: "monthly", tag_ids: [], words: ["Foodpanda", "grabfood", "grab food"], from_month },
+  { name: "Eating out", amount: "10000", period: "monthly", tag_ids: [food], words: [], from_month },
+  { name: "Badminton", amount: "5000", period: "monthly", tag_ids: [sports], words: ["queue", "court", "training", "coaching", "string", "grip", "reclub", "registration"], from_month },
+  { name: "Gas", amount: "500", period: "monthly", tag_ids: [motorcycle], words: ["shell", "petron", "caltex", "seaoil", "gas", "fuel"], from_month },
+];
+async function withRules(from = "2027-01") {
+  const f = await setup(), ids: Record<string, string> = {};
+  for (const budget of rules(from)) ids[budget.name] = await f.save(budget);
+  return { ...f, ids };
+}
+
+test("budget rules: each entry lands in at most one budget, the first that fits", async () => {
+  const f = await withRules();
+  try {
+    const cases: [string, string[], string | null][] = [
+      ["Marugame", [food], "Eating out"], ["Badminton food", [food], "Eating out"],
+      ["Foodpanda wallet top-up", [food], "Foodpanda"], ["FOODPANDA PAY", [], "Foodpanda"],
+      ["Badminton queue", [sports], "Badminton"], ["Racket restringing", [sports], "Badminton"], ["Badminton string", [sports], "Badminton"],
+      ["Reclub Monthly Supporter", [sports], "Badminton"], ["Racquet Buddies registration", [sports], "Badminton"],
+      ["Epic Smasher jersey", [sports], null], ["Astrox Tour Racket", [sports], null], ["Badminton bag", [sports], null],
+      ["SHELL DUTERTE", [motorcycle], "Gas"], ["Motoworld", [motorcycle], null], ["Oil change", [motorcycle], null],
+      ["Grab ride", [apparel], null], ["Trip dinner", [food, trip], "Trips"], ["Untagged thing", [], null],
+      // Two tags that fit: still one budget. A mixed order follows the rules until moved by hand.
+      ["Shirts and grips", [apparel, sports], "Badminton"],
+    ];
+    for (const [name, tags] of cases) await f.add(name, "100", tags, "2027-01-10");
+    const landed = await f.landed("2027-01");
+    for (const [name, , expected] of cases) assert.equal(landed[name], expected, name);
+    const s = await f.status("2027-01");
+    assert.equal(s.budgets.reduce((n, b) => n + b.spent, 0) + s.outside.spent, cases.length * 10000, "every entry counts exactly once");
+    assert.deepEqual(s.budgets.map(b => b.name), ["Trips", "Foodpanda", "Eating out", "Badminton", "Gas"]);
+  } finally { await f.db.close(); }
+});
+
+test("budget totals match the monthly report: own share, collections, pending, installments, deleted entries", async () => {
+  const f = await withRules();
+  try {
+    await f.add("Marugame", "870.55", [food], "2027-01-31");
+    await f.add("Shared dinner", "1000", [food], "2027-01-05", { attribution: "shared", personal_amount: "400" });
+    await f.add("Not checked", "50", [food], "2027-01-06", { review_status: "pending" });
+    await f.add("Last year", "999", [food], "2026-12-31");
+    await f.add("Next month", "777", [food], "2027-02-01");
+    const gone = await f.add("Deleted", "300", [food], "2027-01-07");
+    await f.commit({ action: "reverse", id: gone.id, expected_revision: gone.revision });
+    // Money back from someone never lowers or raises a budget.
+    const lent = await f.add("Lent dinner", "600", [food], "2027-01-08", { attribution: "reimbursable", personal_amount: "0" });
+    const receivable = await f.commit({ action: "create_receivable", transaction_id: lent.id, expected_revision: lent.revision, counterparty: "Sam", amount: "600" }) as { id: string; revision: number };
+    await f.commit({ action: "collect_receivable", id: receivable.id, expected_revision: receivable.revision ?? 1, account_id: bank, amount: "600", date: "2027-01-09" });
+    // Billing installments count in each bill's month and keep the purchase's budget.
+    const split = await f.add("Shared oven", "600", [food], "2027-01-02", { account_id: card, attribution: "shared", personal_amount: "300" });
+    await f.commit({ action: "create_installments", transaction_id: split.id, expected_revision: split.revision, count: 3, first_bill_date: "2027-02-15", first_due_date: "2027-03-01", first_report_month: "2027-02", reporting_basis: "billing" });
+    const phone = await f.add("Restaurant voucher", "900", [food], "2027-01-02", { account_id: card });
+    await f.commit({ action: "create_installments", transaction_id: phone.id, expected_revision: phone.revision, count: 3, first_bill_date: "2027-02-15", first_due_date: "2027-03-01", first_report_month: "2027-02", reporting_basis: "billing" });
+
+    for (const month of ["2026-12", "2027-01", "2027-02", "2027-03"]) {
+      const s = await f.status(month);
+      const rows = (await f.db.query<{ entry: LedgerEntry }>("select entry from finance_report_rows where user_id=$1 and report_month=$2", [owner, month])).rows.map(r => ({ ...r.entry, amount: String(r.entry.amount), personal_amount: String(r.entry.personal_amount) }));
+      assert.equal(s.budgets.reduce((n, b) => n + b.spent, 0) + s.outside.spent, monthlyReport(rows, month).personal, month);
+    }
+    const eating = (s: BudgetMonth) => s.budgets.find(b => b.name === "Eating out")!;
+    const january = eating(await f.status("2027-01"));
+    assert.equal(january.spent, 87055 + 40000 + 5000);
+    assert.equal(january.to_check, 5000);
+    const february = await f.status("2027-02");
+    assert.equal(eating(february).spent, 77700 + 30000 + 10000);
+    const bill = february.entries!.find(e => e.description === "Restaurant voucher")!;
+    assert.equal(bill.transaction_id, phone.id); assert.equal(bill.transaction_month, "2027-01"); assert.notEqual(bill.id, phone.id);
+    assert.deepEqual((await f.status("2026-12")).budgets, [], "nothing before the start month");
+  } finally { await f.db.close(); }
+});
+
+test("a yearly budget adds up January to the month viewed and lists the year's entries", async () => {
+  const f = await withRules();
+  try {
+    await f.add("Old trip", "5000", [trip], "2026-12-30");
+    await f.add("Flights", "20000", [trip], "2027-02-10");
+    await f.add("Hotel", "15000.50", [trip], "2027-06-30");
+    await f.add("June lunch", "200", [food], "2027-06-01");
+    const spent = async (month: string) => (await f.status(month)).budgets.find(b => b.name === "Trips")!.spent;
+    assert.deepEqual([await spent("2027-01"), await spent("2027-02"), await spent("2027-05"), await spent("2027-06"), await spent("2027-12"), await spent("2028-01")], [0, 2000000, 2000000, 3500050, 3500050, 0]);
+    // June lists its own entries and the year's trips, not other earlier entries.
+    assert.deepEqual((await f.status("2027-06")).entries!.map(e => e.description), ["Hotel", "June lunch", "Flights"]);
+    assert.deepEqual((await f.status("2027-07")).outside, { spent: 0, to_check: 0, count: 0 });
+  } finally { await f.db.close(); }
+});
+
+test("changing or archiving a budget never changes earlier months", async () => {
+  const f = await setup();
+  try {
+    const last = shift(f.now, -1), next = shift(f.now, 1);
+    const values = { name: "Eating out", amount: "10000", period: "monthly", tag_ids: [food], words: [] };
+    const id = await f.save({ ...values, from_month: last });
+    await f.add("Lunch", "100", [food], `${last}-10`); await f.add("Socks", "50", [apparel], `${last}-11`);
+    await f.add("Lunch now", "200", [food], `${f.now}-01`); await f.add("Socks now", "70", [apparel], `${f.now}-01`);
+    const before = await f.status(last);
+    await assert.rejects(f.save({ ...values, id, amount: "1", from_month: last }), /Past months/);
+    await f.save({ ...values, id, name: "Meals", amount: "12000", tag_ids: [food, apparel], from_month: f.now });
+    const [past, current] = [await f.status(last), await f.status(f.now)];
+    assert.deepEqual({ ...past, budgets: past.budgets.map(b => ({ ...b, name: "Eating out" })) }, before);
+    assert.deepEqual([current.budgets[0].amount, current.budgets[0].spent], [1200000, 27000]);
+    // A later change waits for its month; changing this month again replaces it from here on.
+    await f.save({ ...values, id, name: "Meals", amount: "15000", from_month: next });
+    assert.deepEqual([(await f.status(f.now)).budgets[0].amount, (await f.status(next)).budgets[0].amount], [1200000, 1500000]);
+    await f.save({ ...values, id, name: "Meals", amount: "9000", from_month: f.now });
+    assert.deepEqual([(await f.status(f.now)).budgets[0].amount, (await f.status(next)).budgets[0].amount], [900000, 1500000], "a change set for later stays");
+    // Changing a budget that hasn't started, from a later month, keeps its first month.
+    const early = await f.save({ name: "Early", amount: "5", period: "monthly", tag_ids: [], words: ["yyy"], from_month: next });
+    await f.save({ id: early, name: "Early", amount: "8", period: "monthly", tag_ids: [], words: ["yyy"], from_month: shift(next, 1) });
+    const amounts = async (month: string) => (await f.status(month)).budgets.filter(b => b.name === "Early").map(b => [b.amount, b.starts]);
+    assert.deepEqual([await amounts(next), await amounts(shift(next, 1))], [[[500, next]], [[800, next]]]);
+    await assert.rejects(f.save({ id: early, name: "Early", amount: "9", period: "monthly", tag_ids: [], words: ["yyy"], from_month: f.now }), /starts later/);
+    await assert.rejects(f.save({ ...values, id, name: "Meals", from_month: next, move_start: true }), /already started/);
+    await assert.rejects(f.save({ id: early, name: "Early", amount: "5", period: "monthly", tag_ids: [], words: ["yyy"], from_month: last, move_start: true }), /Past months/);
+    await f.archive(early);
+    // Its start can be moved on purpose.
+    const later = await f.save({ name: "Later", amount: "5", period: "monthly", tag_ids: [], words: ["zzz"], from_month: next });
+    await f.save({ id: later, name: "Later", amount: "5", period: "monthly", tag_ids: [], words: ["zzz"], from_month: shift(next, 1), move_start: true });
+    assert.deepEqual((await f.status(next)).budgets.map(b => b.name), ["Meals"]);
+
+    await f.archive(id);
+    assert.deepEqual((await f.status(f.now)).budgets, []);
+    assert.equal((await f.status(last)).budgets[0].spent, 10000);
+    await assert.rejects(f.save({ ...values, id, from_month: f.now }), /unavailable/);
+    await assert.rejects(f.archive(id), /unavailable/);
+    await f.save({ ...values, name: "Meals", from_month: f.now }); // the name is free again
+  } finally { await f.db.close(); }
+});
+
+test("budgets are owner-only and validated", async () => {
+  const f = await withRules();
+  try {
+    const good = { name: "New", amount: "10", period: "monthly", tag_ids: [food], words: [], from_month: "2027-01" };
+    for (const [change, message] of [
+      [{ name: " " }, /name/], [{ amount: "0" }, /amount/], [{ amount: "1.234" }, /amount/], [{ period: "weekly" }, /monthly or yearly/], [{ from_month: "2027-13" }, /start month/],
+      [{ tag_ids: [], words: [" "] }, /tag or type a word/], [{ tag_ids: [theirs] }, /your tags/], [{ name: "gas" }, /already have/],
+    ] as [object, RegExp][]) await assert.rejects(f.save({ ...good, ...change }), message, JSON.stringify(change));
+    await assert.rejects(f.save({ ...good, id: f.ids.Gas, tag_ids: [theirs] }, other), /unavailable/);
+    await assert.rejects(f.archive(f.ids.Gas, other), /unavailable/);
+    await f.add("Shell", "100", [motorcycle], "2027-01-03");
+    // Another signed-in user sees nothing, even when asking with this owner's id.
+    const spied = await as(f.db, other, async () => (await f.db.query<{ r: BudgetMonth }>("select budget_month_status($1,'2027-01',true) r", [owner])).rows[0].r);
+    assert.deepEqual([spied.budgets, spied.entries], [[], []]);
+    await as(f.db, other, async () => {
+      for (const table of ["spending_budgets", "spending_budget_versions"]) assert.equal((await f.db.query(`select * from ${table}`)).rows.length, 0, table);
+    });
+    await as(f.db, owner, async () => {
+      for (const sql of ["insert into spending_budgets(user_id,name) values($1,'x')", "update spending_budget_versions set amount=1 where user_id=$1", "delete from spending_budgets where user_id=$1"])
+        await assert.rejects(f.db.query(sql, [owner]), /permission denied/, sql);
+    });
+    await f.db.exec("set role anon;");
+    for (const sql of ["select * from spending_budgets", `select budget_month_status('${owner}','2027-01',true)`, "select save_spending_budget('{}')", "select finance_private.claim_spending_link('x','budgets')"])
+      await assert.rejects(f.db.query(sql), /permission denied/, sql);
+    await f.db.exec("reset role;");
+  } finally { await f.db.close(); }
+});
+
+test("moving an entry: audited, kept by later edits, undone, and never to someone else's budget", async () => {
+  const f = await withRules();
+  try {
+    const row = await f.add("Shirts and grips", "2739", [apparel, sports], "2027-01-10");
+    const amend = async (revision: number, change: object) => f.commit({ action: "amend", id: row.id, expected_revision: revision, entry: { ...row.entry, ...change } }) as Promise<{ revision: number }>;
+    const now = async () => (await f.landed("2027-01"))["Shirts and grips"];
+    assert.equal(await now(), "Badminton");
+    let { revision } = await amend(row.revision, { budget: "none" });
+    assert.equal(await now(), null);
+    ({ revision } = await amend(revision, { budget: f.ids.Gas }));
+    assert.equal(await now(), "Gas");
+    ({ revision } = await amend(revision, { amount: "2000" })); // an ordinary edit keeps the choice
+    assert.equal(await now(), "Gas");
+    ({ revision } = await amend(revision, { budget: "auto" }));
+    assert.equal(await now(), "Badminton");
+    const undo = async () => {
+      const audit = (await f.db.query<{ id: string }>("select id::text from financial_audit where transaction_id=$1 order by id desc limit 1", [row.id])).rows[0].id;
+      await f.commit({ action: "undo", id: row.id, expected_audit_id: audit });
+    };
+    await undo();
+    assert.equal(await now(), "Gas", "undo restores the hand-picked budget");
+
+    const foreignBudget = await f.save({ name: "Theirs", amount: "1", period: "monthly", tag_ids: [theirs], words: [], from_month: "2027-01" }, other);
+    const current = (await f.db.query<{ revision: number }>("select revision from transactions where id=$1", [row.id])).rows[0].revision;
+    await assert.rejects(amend(current, { budget: foreignBudget }), /Choose one of your budgets/);
+
+    // Deleting an entry saved before budgets existed, then undoing it.
+    const old = await f.add("Old entry", "10", [food], "2027-01-02");
+    await f.commit({ action: "reverse", id: old.id, expected_revision: old.revision });
+    await f.db.query("update financial_audit set before_row=before_row-'budget_mode'-'budget_id' where transaction_id=$1 and before_row is not null", [old.id]);
+    const audit = (await f.db.query<{ id: string }>("select id::text from financial_audit where transaction_id=$1 order by id desc limit 1", [old.id])).rows[0].id;
+    await f.commit({ action: "undo", id: old.id, expected_audit_id: audit });
+    assert.equal((await f.landed("2027-01"))["Old entry"], "Eating out");
+    // Changing one budget keeps the order that decides which one wins.
+    await f.add("Foodpanda order", "5", [food], "2027-01-03");
+    await f.save({ ...rules("2027-01")[1], id: f.ids.Foodpanda, amount: "3500" });
+    assert.equal((await f.landed("2027-01"))["Foodpanda order"], "Foodpanda");
+    // Income can't carry a budget.
+    const pay = await f.commit({ action: "create", entries: [f.entry("Pay", "10", [], "2027-01-02", { type: "income", category_id: null, budget: f.ids.Gas })] }) as { budget_mode: string }[];
+    assert.equal(pay[0].budget_mode, "auto");
+  } finally { await f.db.close(); }
+});
+
+test("read API and MCP: spent and left per budget, entries on request, moving through preview then commit", async () => {
+  const f = await withRules();
+  try {
+    const shell = await f.add("Shell", "450", [motorcycle], "2027-01-03");
+    await f.add("Marugame", "12000.50", [food], "2027-01-04", { review_status: "pending" });
+    await f.add("Motoworld", "90", [motorcycle], "2027-01-04");
+    const api = financeRestApi(f.rpc);
+    const get = async (query: string, key = readKey) => {
+      const r = await api(new Request(`${remote}/api/v1/app/budgets?${query}`, { headers: { authorization: `Bearer ${key}` } }), "budgets");
+      return { status: r.status, body: await r.json() };
+    };
+    const { status, body } = await get("month=2027-01");
+    assert.equal(status, 200);
+    const by = (name: string) => body.budgets.find((b: { name: string }) => b.name === name);
+    assert.deepEqual({ amount: by("Gas").amount, spent: by("Gas").spent, left: by("Gas").left, state: by("Gas").state, count: by("Gas").count, used: by("Gas").percent_used }, { amount: "500.00", spent: "450.00", left: "50.00", state: "close", count: 1, used: 90 });
+    assert.deepEqual([by("Eating out").left, by("Eating out").state, by("Eating out").to_check, by("Eating out").formatted.left], ["-2000.50", "over", "12000.50", "−₱2,000.50"]);
+    assert.deepEqual([by("Trips").period, by("Trips").left], ["yearly", "80000.00"]);
+    assert.deepEqual(body.not_in_a_budget, { spent: "90.00", to_check: "0.00", count: 1 });
+    assert.equal("entries" in body, false);
+    assert.deepEqual((await get(`month=2027-01&budget=${f.ids.Gas}`)).body.entries.map((e: { transaction_id: string; description: string; amount: string; chosen_by: string }) => [e.transaction_id, e.description, e.amount, e.chosen_by]), [[shell.id, "Shell", "450.00", "rules"]]);
+    assert.deepEqual((await get("month=2027-01&budget=none")).body.entries.map((e: { description: string }) => e.description), ["Motoworld"]);
+    assert.deepEqual((await get("month=2027-01", otherKey)).body.budgets, []);
+    for (const [query, code] of [["month=2027-1", 400], ["month=0000-05", 400], ["month=2027-01&budget=x", 400], ["month=2027-01&owner=1", 400], [`month=2027-01&budget=${randomUUID()}`, 404]] as const) assert.equal((await get(query)).status, code, query);
+
+    const writer = await f.connect(writeKey), reader = await f.connect(readKey);
+    const run = async (client: typeof writer, name: string, args: Record<string, unknown>) => {
+      const r = await client.callTool({ name, arguments: args });
+      return { error: !!r.isError, value: JSON.parse((r.content as { text: string }[])[0].text) };
+    };
+    assert.equal((await run(reader, "finance_budgets", { month: "2027-01" })).value.budgets.length, 5);
+    const request = { request_id: randomUUID(), operation: { action: "amend", id: shell.id, expected_revision: shell.revision, entry: { ...shell.entry, budget: "none" } } };
+    const preview = await run(writer, "finance_preview", request);
+    assert.equal(preview.value.operation.entry.budget, "none");
+    const payload = { ...request, operation: preview.value.operation, digest: preview.value.digest };
+    assert.equal((await run(reader, "finance_commit", payload)).error, true, "a read key can't move it");
+    assert.equal((await run(writer, "finance_commit", payload)).error, false);
+    assert.equal((await run(writer, "finance_commit", payload)).error, false, "the same request can be retried");
+    const moved = (await run(reader, "finance_budgets", { month: "2027-01", budget: "none" })).value;
+    assert.deepEqual(moved.entries.filter((e: { chosen_by: string }) => e.chosen_by === "you").map((e: { description: string }) => e.description), ["Shell"]);
+    assert.equal(moved.budgets.find((b: { name: string }) => b.name === "Gas").spent, "0.00");
+    await writer.close(); await reader.close();
+  } finally { await f.db.close(); }
+});
+
+test("widget links: budget names and totals only, one kind of link per address, revocable and rate limited", async () => {
+  const f = await setup();
+  try {
+    for (const budget of rules(f.now)) await f.save(budget);
+    await f.add("Secret lunch place", "250.25", [food], `${f.now}-01`);
+    await f.add("Theirs", "1", [], `${f.now}-01`, { account_id: foreign }).catch(() => undefined);
+    const token = (n: number) => `ft_link_${n.toString(16).padStart(64, "0")}`;
+    const create = (n: number, scope?: string) => as(f.db, owner, () => f.db.query("select manage_spending_link('create',$1::jsonb)", [JSON.stringify({ label: `L${n}`, token_hash: createHash("sha256").update(token(n)).digest("hex"), ...(scope ? { scope } : {}) })]));
+    await create(1); await create(2, "budgets");
+    await assert.rejects(create(3, "everything"), /Invalid link/);
+    const listed = await as(f.db, owner, async () => (await f.db.query<{ r: { label: string; scope: string }[] }>("select manage_spending_link('list') r")).rows[0].r);
+    assert.deepEqual(Object.fromEntries(listed.map(l => [l.label, l.scope])), { L1: "spending", L2: "budgets" });
+    const call = async (fn: string, t: string) => {
+      await f.db.exec("set role anon;");
+      try { return (await f.db.query<{ r: { error?: string; result?: { budgets: Record<string, unknown>[]; expenses: string } } }>(`select ${fn}($1) r`, [t])).rows[0].r; } finally { await f.db.exec("reset role;"); }
+    };
+    const value = await call("budget_link_status", token(2));
+    assert.deepEqual(value.result!.budgets.find(b => b.name === "Eating out"), { name: "Eating out", period: "monthly", amount: 1000000, spent: 25025, to_check: 0 });
+    assert.doesNotMatch(JSON.stringify(value), /Secret lunch|queue|[0-9a-f]{8}-[0-9a-f]{4}/, "no entry names, matching words or ids");
+    assert.equal((await call("spending_link_month_expenses", token(1))).result!.expenses, "250.25");
+    // Existing spending links never open budgets, and the other way round.
+    assert.deepEqual(await call("budget_link_status", token(1)), { error: "not_found" });
+    assert.deepEqual(await call("spending_link_month_expenses", token(2)), { error: "not_found" });
+    assert.deepEqual(await call("budget_link_status", token(7)), { error: "not_found" });
+    await f.db.exec("update spending_links set minute_count=60,minute_start=date_trunc('minute',now()) where label='L2'");
+    assert.deepEqual(await call("budget_link_status", token(2)), { error: "rate_limited" });
+    await f.db.exec("update spending_links set revoked_at=now() where label='L2'");
+    assert.deepEqual(await call("budget_link_status", token(2)), { error: "not_found" });
+  } finally { await f.db.close(); }
+});

@@ -31,6 +31,7 @@ Live: <https://finance.andrewoplas.com> · Synthetic demo (no login): `/demo`
   using `FINANCE_API_KEY` or `~/.config/finance-tracker/api-key`.
 - **Card SMS ingestion**: [docs/INGESTION.md](docs/INGESTION.md) and
   [docs/AI-SMS-ENDPOINT.md](docs/AI-SMS-ENDPOINT.md).
+- **Budgets**, their API and the widget link: [docs/BUDGETS.md](docs/BUDGETS.md).
 - **Monthly reflections** endpoint: [docs/REFLECTION-ENDPOINT-SPEC.md](docs/REFLECTION-ENDPOINT-SPEC.md).
 
 ## Develop

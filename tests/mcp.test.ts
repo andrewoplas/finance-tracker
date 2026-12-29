@@ -34,7 +34,7 @@ test('MCP modern discovery and legacy initialization use validated operations wi
   const client=await connect('auto');
   try {
     assert.equal(client.getProtocolEra(),'modern');
-    const tools=await client.listTools();assert.equal(tools.tools.length,6);
+    const tools=await client.listTools();assert.equal(tools.tools.length,7);
     assert.ok(tools.tools.find(t=>t.name==='finance_commit')?.inputSchema);
     const call=async(name:string,args:Record<string,unknown>)=>client.callTool({name,arguments:args});
     const parse=(r:Awaited<ReturnType<typeof call>>)=>JSON.parse((r.content as {text:string}[])[0].text);
@@ -59,7 +59,7 @@ test('MCP modern discovery and legacy initialization use validated operations wi
     const badJson = await endpoint.fetch(new Request(`${origin}/api/mcp`,{method:'POST',headers:{origin,'content-type':'application/json',accept:'application/json, text/event-stream'},body:'{'}));
     assert.equal(badJson.status,400);
     assert.equal((await endpoint.fetch(new Request(`${origin}/api/mcp`,{method:'DELETE',headers:{origin}}))).status,405);
-    const legacy=await connect('legacy');assert.equal(legacy.getProtocolEra(),'legacy');assert.equal((await legacy.listTools()).tools.length,6);await legacy.close();
+    const legacy=await connect('legacy');assert.equal(legacy.getProtocolEra(),'legacy');assert.equal((await legacy.listTools()).tools.length,7);await legacy.close();
     valid=false;await assert.rejects(()=>client.listTools());
   } finally {await client.close();await endpoint.close();await db.close();}
 });
@@ -85,9 +85,9 @@ test('remote MCP: bearer discovery, read scope, preview/commit, idempotent retry
   try {
     assert.equal(reader.getProtocolEra(), 'modern');
     const tools = await reader.listTools();
-    assert.deepEqual(tools.tools.map(t => t.name).sort(), ['finance_audit', 'finance_commit', 'finance_context', 'finance_preview', 'finance_report', 'finance_search']);
+    assert.deepEqual(tools.tools.map(t => t.name).sort(), ['finance_audit', 'finance_budgets', 'finance_commit', 'finance_context', 'finance_preview', 'finance_report', 'finance_search']);
     const legacy = await f.connect(writeKey, 'legacy');
-    assert.equal(legacy.getProtocolEra(), 'legacy'); assert.equal((await legacy.listTools()).tools.length, 6); await legacy.close();
+    assert.equal(legacy.getProtocolEra(), 'legacy'); assert.equal((await legacy.listTools()).tools.length, 7); await legacy.close();
 
     // Reads are owner-scoped by the key alone.
     const context = text(await reader.callTool({ name: 'finance_context', arguments: {} }));
@@ -202,7 +202,7 @@ test('remote MCP fails closed: missing, wrong, revoked, expired and rate-limited
     assert.equal((await f.endpoint.fetch(req({ authorization: `Bearer Bearer Bearer ${writeKey}` }))).status, 401);
     assert.equal((await f.endpoint.fetch(req({ authorization: `Bearer  ${writeKey}` }))).status, 401);
     const doubled = await f.connect(`Bearer ${writeKey}`);
-    assert.equal((await doubled.listTools()).tools.length, 6); await doubled.close();
+    assert.equal((await doubled.listTools()).tools.length, 7); await doubled.close();
 
     // Anon can reach only api_request: no key table, key management or direct commit.
     await f.db.exec(`begin;set local role anon;select set_config('request.jwt.claims','{"role":"anon"}',true);`);

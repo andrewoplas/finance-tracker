@@ -5,7 +5,7 @@ One kind of key, minted in **Settings → Connections → API keys**, lets an as
 | Surface | Path | For | Availability |
 | --- | --- | --- | --- |
 | Remote MCP | `/api/mcp/remote` | Grok and other MCP clients (Streamable HTTP) | Always on; the key is required |
-| REST API | `/api/v1/app/{context,search,report,audit,preview,commit}` | ChatGPT Actions and other HTTP-action assistants, scripts | Always on; the key is required |
+| REST API | `/api/v1/app/{context,search,report,budgets,audit,preview,commit}` | ChatGPT Actions and other HTTP-action assistants, scripts | Always on; the key is required |
 | Expense shorthand | `/api/v1/chatgpt/{preview,commit}` | Dot / the expense GPT, the `finance-quick-log` skill | Always on; the key is required |
 
 Every request sends `Authorization: Bearer ft_key_<64 hex>`. The key alone selects the owner. Owner or user IDs in a request are rejected, never used.
@@ -13,7 +13,7 @@ Every request sends `Authorization: Bearer ft_key_<64 hex>`. The key alone selec
 ## Keys and scopes
 
 - Format `ft_key_` + 64 lowercase hex characters (32 random bytes). Only the SHA-256 hash is stored, in `public.api_keys` (RLS on, no grants to any API role). The key is shown once at creation and never logged.
-- Scope is `read` or `write`; mint separate keys. A **read** key can use context, search, report, audit and both previews. A **write** key can also commit. The scope check runs in the database (`api_request`), with an early 403 in the REST route.
+- Scope is `read` or `write`; mint separate keys. A **read** key can use context, search, report, budgets, audit and both previews. A **write** key can also commit. The scope check runs in the database (`api_request`), with an early 403 in the REST route.
 - Keys expire after 90 days and can be revoked at any time. At most 5 live keys per owner.
 - Rate limit per key: 120 calls a minute and 3,000 a UTC day, counted on the key row. Failed calls count too: a failing commit or expense save is caught inside `api_request` (its writes roll back to a savepoint), so the counter update still commits. MCP and REST spend one extra `authenticate` call per HTTP request; the expense endpoints spend one call each.
 - Settings uses `/api/api-keys/[action]` (`list`, `create-key`, `revoke-key`) to call `manage_api_key` as the signed-in owner.
@@ -28,6 +28,7 @@ Both surfaces call one shared handler (`apiDispatch` in `lib/api/finance-api.ts`
 | `GET /api/v1/app/context` | `finance_context` | none | read |
 | `GET /api/v1/app/search?month=YYYY-MM` | `finance_search` | `month` | read |
 | `GET /api/v1/app/report?month=YYYY-MM` | `finance_report` | `month` | read |
+| `GET /api/v1/app/budgets?month=YYYY-MM` | `finance_budgets` | `month`, optional `budget` (id or `none`) to list its entries ([BUDGETS.md](BUDGETS.md)) | read |
 | `GET /api/v1/app/audit?id=<uuid>` | `finance_audit` | transaction `id` | read |
 | `POST /api/v1/app/preview` | `finance_preview` | `{request_id, operation}` | read |
 | `POST /api/v1/app/commit` | `finance_commit` | `{request_id, operation, digest}` | **write** |

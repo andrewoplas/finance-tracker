@@ -1,6 +1,6 @@
 # Finance MCP
 
-The app serves the same six finance tools over MCP in two separate modes:
+The app serves the same seven finance tools over MCP in two separate modes:
 
 | Mode | Route | Who it is for | Auth | Availability |
 | --- | --- | --- | --- | --- |
@@ -16,6 +16,7 @@ Both use the official `@modelcontextprotocol/server` 2.3.1 SDK, serve modern `20
 | `finance_context` | Empty object | Owned accounts, wallets, categories, tags, currency/date context | read |
 | `finance_search` | `month` | Complete bounded activity for one report month | read |
 | `finance_report` | `month` | Deterministic monthly totals | read |
+| `finance_budgets` | `month`, optional `budget` | Spent and left per budget; with `budget`, the entries counted in it ([BUDGETS.md](BUDGETS.md)) | read |
 | `finance_audit` | Transaction `id` | Owned audit history for revision-safe corrections | read |
 | `finance_preview` | `request_id`, `operation` | Validated canonical operation and digest; no writes | read |
 | `finance_commit` | Exact preview payload plus `digest` | Atomic shared financial operation | **write** |
@@ -28,7 +29,7 @@ Remote MCP uses the app's generic **API keys** (`ft_key_…`, Settings → Conne
 
 1. The route rejects the request unless a browser `Origin` header (if any) equals the request's own origin (403), and the `Authorization` header is `Bearer ft_key_…` (401 with `WWW-Authenticate: Bearer`; one duplicated `Bearer ` prefix is tolerated).
 2. `api_request(key, 'authenticate')` checks the key with the anon key and no session: unknown, revoked or expired → 401, rate limited → 429 with `Retry-After: 60`. Only then does the SDK see the request.
-3. Tools dispatch to `apiDispatch` (`lib/api/finance-api.ts`): reads call `api_request(key, 'context' | 'search' | 'report' | 'audit', args)`; preview and commit run `financialOperation` (Zod validation, digest), and commit then calls `api_request(key, 'commit', …)`, which needs a write key and runs `commit_financial_operation` as the owner with the JWT claims swapped in and restored.
+3. Tools dispatch to `apiDispatch` (`lib/api/finance-api.ts`): reads call `api_request(key, 'context' | 'search' | 'report' | 'budgets' | 'audit', args)`; preview and commit run `financialOperation` (Zod validation, digest), and commit then calls `api_request(key, 'commit', …)`, which needs a write key and runs `commit_financial_operation` as the owner with the JWT claims swapped in and restored.
 
 ### Grok setup (placeholders only)
 
@@ -46,7 +47,7 @@ url = "https://<app-host>/api/mcp/remote"
 headers = { Authorization = "Bearer ${FINANCE_API_KEY}" }
 ```
 
-xAI describes `authorization` as the token set in the Authorization header and its example includes `Bearer `; if xAI also prefixes it, the route still accepts `Bearer Bearer ft_key_…`. Confirm with one live call that the six tools list. Quick check from a terminal (legacy stateless `tools/list`):
+xAI describes `authorization` as the token set in the Authorization header and its example includes `Bearer `; if xAI also prefixes it, the route still accepts `Bearer Bearer ft_key_…`. Confirm with one live call that the seven tools list. Quick check from a terminal (legacy stateless `tools/list`):
 
 ```sh
 curl -s https://<app-host>/api/mcp/remote \

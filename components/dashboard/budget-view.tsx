@@ -97,6 +97,9 @@ export function BudgetView({ month, today, entries, tags, budgets, status, demo,
     if (failure) { setError(failure); return; }
     onNotice(`${entryName(entry.description)} moved.`); onChanged();
   }
+  // An ordinary change can't reach back before the budget's own first month.
+  const starts = draft?.id && !draft.move_start ? rows.find(b => b.id === draft.id)?.starts : undefined;
+  const earliest = starts && starts > current ? starts : current;
   const edit = (budget: SpendingBudget) => {
     setError(""); setArchiving(null);
     // Before a budget begins, changing its first version edits the start itself.
@@ -177,7 +180,7 @@ export function BudgetView({ month, today, entries, tags, budgets, status, demo,
           <DialogTitle>{draft?.id ? `Change ${rows.find(b => b.id === draft.id)?.name ?? "budget"}` : "New budget"}</DialogTitle>
           <DialogDescription>{draft?.move_start ? "This budget hasn’t started yet." : draft?.id ? "Earlier months stay the same." : "Entries are matched by tag, by words in their name, or both."}</DialogDescription>
         </DialogHeader>
-        {draft && <BudgetForm key={draft.id ?? "new"} draft={draft} tags={tags} busy={busy} failure={error} current={current}
+        {draft && <BudgetForm key={draft.id ?? "new"} draft={draft} tags={tags} busy={busy} failure={error} earliest={earliest}
           started={!!draft.id && !draft.move_start}
           onSave={save} onCancel={() => setDraft(null)} />}
       </DialogContent>
@@ -230,8 +233,8 @@ function EntryList({ entries, budgets, busy, canMove, onMove }: {
   </li>)}</ul>;
 }
 
-function BudgetForm({ draft, tags, busy, failure, started, current, onSave, onCancel }: {
-  draft: Draft; tags: Named[]; busy: boolean; failure: string; started: boolean; current: string; onSave: (draft: Draft) => void; onCancel: () => void;
+function BudgetForm({ draft, tags, busy, failure, started, earliest, onSave, onCancel }: {
+  draft: Draft; tags: Named[]; busy: boolean; failure: string; started: boolean; earliest: string; onSave: (draft: Draft) => void; onCancel: () => void;
 }) {
   const [values, setValues] = useState(draft);
   const [words, setWords] = useState(draft.words.join(", "));
@@ -239,7 +242,7 @@ function BudgetForm({ draft, tags, busy, failure, started, current, onSave, onCa
   const name = useRef<HTMLInputElement>(null);
   useEffect(() => { name.current?.focus(); }, []);
   const set = (change: Partial<Draft>) => setValues(value => ({ ...value, ...change }));
-  const months = Array.from({ length: 12 }, (_, i) => shiftMonth(current, i));
+  const months = Array.from({ length: 12 }, (_, i) => shiftMonth(earliest, i));
   const choices = months.includes(values.from_month) ? months : [values.from_month, ...months].sort();
   return <form className="bud-edit" onSubmit={event => {
     event.preventDefault();

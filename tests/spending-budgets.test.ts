@@ -161,6 +161,7 @@ test("changing or archiving a budget never changes earlier months", async () => 
     await f.save({ id: early, name: "Early", amount: "8", period: "monthly", tag_ids: [], words: ["yyy"], from_month: shift(next, 1) });
     const amounts = async (month: string) => (await f.status(month)).budgets.filter(b => b.name === "Early").map(b => [b.amount, b.starts]);
     assert.deepEqual([await amounts(next), await amounts(shift(next, 1))], [[[500, next]], [[800, next]]]);
+    await assert.rejects(f.save({ id: early, name: "Early", amount: "9", period: "monthly", tag_ids: [], words: ["yyy"], from_month: f.now }), /starts later/);
     await assert.rejects(f.save({ ...values, id, name: "Meals", from_month: next, move_start: true }), /already started/);
     await assert.rejects(f.save({ id: early, name: "Early", amount: "5", period: "monthly", tag_ids: [], words: ["yyy"], from_month: last, move_start: true }), /Past months/);
     await f.archive(early);

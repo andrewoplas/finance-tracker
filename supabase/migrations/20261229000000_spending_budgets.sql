@@ -192,6 +192,7 @@ begin
    if v_first<=v_now then raise exception 'This budget has already started'; end if;
    delete from public.spending_budget_versions v where v.budget_id=v_id and (v.from_month=v_first or v.from_month<=v_from);
   else
+   if v_from<v_first then raise exception 'This budget starts later. Choose its first month or after.'; end if;
    delete from public.spending_budget_versions v where v.budget_id=v_id and v.from_month=v_from;
   end if;
  end if;

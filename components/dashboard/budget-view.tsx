@@ -19,9 +19,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { PeriodPicker } from "./period-picker";
 import { peso } from "./today-view";
 
-export type BudgetsStatus = "ok" | "missing" | "error";
+export type BudgetsStatus = "ok" | "missing" | "error" | "loading";
 type Named = { id: string; name: string };
-type Draft = { id?: string; name: string; amount: string; period: "monthly" | "yearly"; from_month: string; tag_ids: string[]; words: string[] };
+type Draft = { id?: string; name: string; amount: string; period: "monthly" | "yearly"; from_month: string; move_start?: boolean; tag_ids: string[]; words: string[] };
 
 const monthTitle = (month: string, today: string) => new Intl.DateTimeFormat("en-US", {
   month: "long", year: month.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric", timeZone: "UTC",
@@ -76,7 +76,7 @@ export function BudgetView({ month, today, entries, tags, budgets, status, demo,
       setData(value => value && ({
         ...value, budgets: values.id
           ? value.budgets.map(b => b.id === values.id ? { ...b, ...values, id: b.id, amount } : b)
-          : [...value.budgets, { ...values, id: crypto.randomUUID(), amount, spent: 0, to_check: 0, count: 0 }],
+          : [...value.budgets, { ...values, id: crypto.randomUUID(), starts: values.from_month, amount, spent: 0, to_check: 0, count: 0 }],
       }));
       setDraft(null); onNotice("Saved in this demo view only."); return;
     }
@@ -99,9 +99,11 @@ export function BudgetView({ month, today, entries, tags, budgets, status, demo,
   }
   const edit = (budget: SpendingBudget) => {
     setError(""); setArchiving(null);
+    // Before a budget begins, changing its first version edits the start itself.
+    const beforeStart = budget.starts > current && budget.from_month === budget.starts;
     setDraft({
       id: budget.id, name: budget.name, amount: decimal(budget.amount).replace(/\.00$/, ""), period: budget.period,
-      from_month: budget.from_month > changeFrom ? budget.from_month : changeFrom, tag_ids: budget.tag_ids, words: budget.words,
+      from_month: beforeStart ? budget.starts : changeFrom, move_start: beforeStart, tag_ids: budget.tag_ids, words: budget.words,
     });
   };
 
@@ -117,6 +119,7 @@ export function BudgetView({ month, today, entries, tags, budgets, status, demo,
       </div>
     </header>
 
+    {status === "loading" && <p className="app-empty" role="status">Loading your budgets…</p>}
     {status === "missing" && <p className="bud-note" role="status">Budgets need a one-time database update before you can set them.</p>}
     {status === "error" && <p className="bud-note" role="alert">Your budgets couldn’t load. Please try again in a moment.</p>}
     {error && !draft && !open && <p className="bud-error" role="alert">{error}</p>}
@@ -172,10 +175,10 @@ export function BudgetView({ month, today, entries, tags, budgets, status, demo,
       <DialogContent className="bud-dialog">
         <DialogHeader>
           <DialogTitle>{draft?.id ? `Change ${rows.find(b => b.id === draft.id)?.name ?? "budget"}` : "New budget"}</DialogTitle>
-          <DialogDescription>{draft?.id ? "Earlier months stay the same." : "Entries are matched by tag, by words in their name, or both."}</DialogDescription>
+          <DialogDescription>{draft?.move_start ? "This budget hasn’t started yet." : draft?.id ? "Earlier months stay the same." : "Entries are matched by tag, by words in their name, or both."}</DialogDescription>
         </DialogHeader>
         {draft && <BudgetForm key={draft.id ?? "new"} draft={draft} tags={tags} busy={busy} failure={error} current={current}
-          started={!!draft.id && (rows.find(b => b.id === draft.id)?.from_month ?? "") <= current}
+          started={!!draft.id && !draft.move_start}
           onSave={save} onCancel={() => setDraft(null)} />}
       </DialogContent>
     </Dialog>

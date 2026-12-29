@@ -28,6 +28,7 @@ export async function moveToBudget(target: BudgetEntry, choice: BudgetChoice, lo
       entry = searchedEntry(row);
     }
     if (!entry.description?.trim()) return "Give this entry a name in Activity first, then move it.";
+    if (entry.type === "expense" && !entry.category_id) return "Choose a category for this entry in Activity first, then move it.";
     const { error } = await commitOperation({ action: "amend", id: entry.id, expected_revision: entry.revision, entry: { ...writableEntry(entry), budget: choice } });
     if (!error) return null;
     return isRevisionConflict(error.message) ? "This changed somewhere else. Reload to see the latest." : error.message;

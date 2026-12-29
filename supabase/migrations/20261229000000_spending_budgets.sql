@@ -6,6 +6,8 @@
 -- budget_month_status, so every write path (quick log, card texts, recurring,
 -- imports, API) works unchanged. An entry only stores a choice made by hand.
 begin;
+-- Adding columns to transactions needs a brief exclusive lock: give up rather than queue behind a long one.
+set local lock_timeout='5s';
 
 -- 1. Budgets and their dated versions. A month uses the latest version that had
 -- started by then, so a new amount or rule never changes an earlier month.
@@ -92,7 +94,7 @@ begin
  with months as (
   select to_char(d,'YYYY-MM') m from generate_series((v_from||'-01')::date::timestamp,(p_month||'-01')::date::timestamp,interval '1 month') d
  ), active as (
-  select months.m,b.id,b.name,v.from_month,v.amount,v.period,v.position,v.tag_ids,v.words
+  select months.m,b.id,b.name,v.from_month,(select min(x.from_month) from public.spending_budget_versions x where x.budget_id=b.id) starts,v.amount,v.period,v.position,v.tag_ids,v.words
   from months cross join public.spending_budgets b
   join lateral (select x.* from public.spending_budget_versions x where x.budget_id=b.id and x.user_id=p_owner and x.from_month<=months.m order by x.from_month desc limit 1) v on true
   where b.user_id=p_owner and (b.archived_from is null or b.archived_from>months.m)
@@ -135,7 +137,7 @@ begin
  select jsonb_build_object(
   'month',p_month,
   'budgets',coalesce((select jsonb_agg(jsonb_build_object(
-    'id',a.id,'name',a.name,'period',a.period,'amount',round(a.amount*100)::bigint,'from_month',a.from_month,
+    'id',a.id,'name',a.name,'period',a.period,'amount',round(a.amount*100)::bigint,'from_month',a.from_month,'starts',a.starts,
     'tag_ids',to_jsonb(a.tag_ids),'words',to_jsonb(a.words),
     'spent',coalesce(t.spent,0),'to_check',coalesce(t.to_check,0),'count',coalesce(t.n,0)) order by a.position,a.id)
    from active a left join totals t on t.in_budget=a.id where a.m=p_month),'[]'),
@@ -181,12 +183,17 @@ begin
   select * into v_budget from public.spending_budgets b where b.id=v_id and b.user_id=actor for update;
   if not found or v_budget.archived_from is not null then raise exception 'Budget unavailable'; end if;
   select min(v.from_month) into v_first from public.spending_budget_versions v where v.budget_id=v_id;
-  -- Once a budget has started, a change applies from this month or later.
-  if v_first<=v_now and v_from<v_now then raise exception 'Past months can’t be changed. Choose this month or later.'; end if;
-  select v.position into v_position from public.spending_budget_versions v where v.budget_id=v_id order by v.from_month desc limit 1;
+  if v_from<v_now then raise exception 'Past months can’t be changed. Choose this month or later.'; end if;
+  select v.position into v_position from public.spending_budget_versions v where v.budget_id=v_id order by v.from_month<=v_from desc,abs((v.from_month||'-01')::date-(v_from||'-01')::date) limit 1;
   update public.spending_budgets set name=v_name where id=v_id;
-  -- The change holds from its month onward; a budget that hasn't started is simply replaced.
-  delete from public.spending_budget_versions v where v.budget_id=v_id and (v.from_month>=v_from or v_first>v_now);
+  -- A change replaces only its own month's version, so earlier months and changes
+  -- set for later both stay. "move_start" moves the start of a budget that hasn't begun.
+  if coalesce((p_values->>'move_start')::boolean,false) then
+   if v_first<=v_now then raise exception 'This budget has already started'; end if;
+   delete from public.spending_budget_versions v where v.budget_id=v_id and (v.from_month=v_first or v.from_month<=v_from);
+  else
+   delete from public.spending_budget_versions v where v.budget_id=v_id and v.from_month=v_from;
+  end if;
  end if;
  insert into public.spending_budget_versions(budget_id,user_id,from_month,amount,period,position,tag_ids,words)
  values(v_id,actor,v_from,(p_values->>'amount')::numeric,p_values->>'period',v_position,v_tags,v_words);
@@ -331,7 +338,7 @@ begin
  if p_action='budgets' then
   -- {"month"} for totals, plus {"entries":true} to list the entries counted.
   v_month:=p_args->>'month';
-  if v_month is null or v_month !~ '^\d{4}-(0[1-9]|1[0-2])$' or exists(select 1 from jsonb_object_keys(p_args) x where x not in ('month','entries'))
+  if v_month is null or v_month !~ '^[1-9]\d{3}-(0[1-9]|1[0-2])$' or exists(select 1 from jsonb_object_keys(p_args) x where x not in ('month','entries'))
    or jsonb_typeof(coalesce(p_args->'entries','false'::jsonb))<>'boolean' then return jsonb_build_object('error','invalid_input'); end if;
   return jsonb_build_object('result',public.budget_month_status(v_owner,v_month,coalesce((p_args->>'entries')::boolean,false)));
  end if;

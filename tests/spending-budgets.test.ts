@@ -100,6 +100,8 @@ test("budget totals match the monthly report: own share, collections, pending, i
     const receivable = await f.commit({ action: "create_receivable", transaction_id: lent.id, expected_revision: lent.revision, counterparty: "Sam", amount: "600" }) as { id: string; revision: number };
     await f.commit({ action: "collect_receivable", id: receivable.id, expected_revision: receivable.revision ?? 1, account_id: bank, amount: "600", date: "2027-01-09" });
     // Billing installments count in each bill's month and keep the purchase's budget.
+    const split = await f.add("Shared oven", "600", [food], "2027-01-02", { account_id: card, attribution: "shared", personal_amount: "300" });
+    await f.commit({ action: "create_installments", transaction_id: split.id, expected_revision: split.revision, count: 3, first_bill_date: "2027-02-15", first_due_date: "2027-03-01", first_report_month: "2027-02", reporting_basis: "billing" });
     const phone = await f.add("Restaurant voucher", "900", [food], "2027-01-02", { account_id: card });
     await f.commit({ action: "create_installments", transaction_id: phone.id, expected_revision: phone.revision, count: 3, first_bill_date: "2027-02-15", first_due_date: "2027-03-01", first_report_month: "2027-02", reporting_basis: "billing" });
 
@@ -113,7 +115,7 @@ test("budget totals match the monthly report: own share, collections, pending, i
     assert.equal(january.spent, 87055 + 40000 + 5000);
     assert.equal(january.to_check, 5000);
     const february = await f.status("2027-02");
-    assert.equal(eating(february).spent, 77700 + 30000);
+    assert.equal(eating(february).spent, 77700 + 30000 + 10000);
     const bill = february.entries!.find(e => e.description === "Restaurant voucher")!;
     assert.equal(bill.transaction_id, phone.id); assert.equal(bill.transaction_month, "2027-01"); assert.notEqual(bill.id, phone.id);
     assert.deepEqual((await f.status("2026-12")).budgets, [], "nothing before the start month");
@@ -153,10 +155,18 @@ test("changing or archiving a budget never changes earlier months", async () => 
     await f.save({ ...values, id, name: "Meals", amount: "15000", from_month: next });
     assert.deepEqual([(await f.status(f.now)).budgets[0].amount, (await f.status(next)).budgets[0].amount], [1200000, 1500000]);
     await f.save({ ...values, id, name: "Meals", amount: "9000", from_month: f.now });
-    assert.equal((await f.status(next)).budgets[0].amount, 900000);
-    // A budget that hasn't started can move its start.
+    assert.deepEqual([(await f.status(f.now)).budgets[0].amount, (await f.status(next)).budgets[0].amount], [900000, 1500000], "a change set for later stays");
+    // Changing a budget that hasn't started, from a later month, keeps its first month.
+    const early = await f.save({ name: "Early", amount: "5", period: "monthly", tag_ids: [], words: ["yyy"], from_month: next });
+    await f.save({ id: early, name: "Early", amount: "8", period: "monthly", tag_ids: [], words: ["yyy"], from_month: shift(next, 1) });
+    const amounts = async (month: string) => (await f.status(month)).budgets.filter(b => b.name === "Early").map(b => [b.amount, b.starts]);
+    assert.deepEqual([await amounts(next), await amounts(shift(next, 1))], [[[500, next]], [[800, next]]]);
+    await assert.rejects(f.save({ ...values, id, name: "Meals", from_month: next, move_start: true }), /already started/);
+    await assert.rejects(f.save({ id: early, name: "Early", amount: "5", period: "monthly", tag_ids: [], words: ["yyy"], from_month: last, move_start: true }), /Past months/);
+    await f.archive(early);
+    // Its start can be moved on purpose.
     const later = await f.save({ name: "Later", amount: "5", period: "monthly", tag_ids: [], words: ["zzz"], from_month: next });
-    await f.save({ id: later, name: "Later", amount: "5", period: "monthly", tag_ids: [], words: ["zzz"], from_month: shift(next, 1) });
+    await f.save({ id: later, name: "Later", amount: "5", period: "monthly", tag_ids: [], words: ["zzz"], from_month: shift(next, 1), move_start: true });
     assert.deepEqual((await f.status(next)).budgets.map(b => b.name), ["Meals"]);
 
     await f.archive(id);
@@ -182,6 +192,9 @@ test("budgets are owner-only and validated", async () => {
     // Another signed-in user sees nothing, even when asking with this owner's id.
     const spied = await as(f.db, other, async () => (await f.db.query<{ r: BudgetMonth }>("select budget_month_status($1,'2027-01',true) r", [owner])).rows[0].r);
     assert.deepEqual([spied.budgets, spied.entries], [[], []]);
+    await as(f.db, other, async () => {
+      for (const table of ["spending_budgets", "spending_budget_versions"]) assert.equal((await f.db.query(`select * from ${table}`)).rows.length, 0, table);
+    });
     await as(f.db, owner, async () => {
       for (const sql of ["insert into spending_budgets(user_id,name) values($1,'x')", "update spending_budget_versions set amount=1 where user_id=$1", "delete from spending_budgets where user_id=$1"])
         await assert.rejects(f.db.query(sql, [owner]), /permission denied/, sql);
@@ -226,6 +239,10 @@ test("moving an entry: audited, kept by later edits, undone, and never to someon
     const audit = (await f.db.query<{ id: string }>("select id::text from financial_audit where transaction_id=$1 order by id desc limit 1", [old.id])).rows[0].id;
     await f.commit({ action: "undo", id: old.id, expected_audit_id: audit });
     assert.equal((await f.landed("2027-01"))["Old entry"], "Eating out");
+    // Changing one budget keeps the order that decides which one wins.
+    await f.add("Foodpanda order", "5", [food], "2027-01-03");
+    await f.save({ ...rules("2027-01")[1], id: f.ids.Foodpanda, amount: "3500" });
+    assert.equal((await f.landed("2027-01"))["Foodpanda order"], "Foodpanda");
     // Income can't carry a budget.
     const pay = await f.commit({ action: "create", entries: [f.entry("Pay", "10", [], "2027-01-02", { type: "income", category_id: null, budget: f.ids.Gas })] }) as { budget_mode: string }[];
     assert.equal(pay[0].budget_mode, "auto");
@@ -254,7 +271,7 @@ test("read API and MCP: spent and left per budget, entries on request, moving th
     assert.deepEqual((await get(`month=2027-01&budget=${f.ids.Gas}`)).body.entries.map((e: { transaction_id: string; description: string; amount: string; chosen_by: string }) => [e.transaction_id, e.description, e.amount, e.chosen_by]), [[shell.id, "Shell", "450.00", "rules"]]);
     assert.deepEqual((await get("month=2027-01&budget=none")).body.entries.map((e: { description: string }) => e.description), ["Motoworld"]);
     assert.deepEqual((await get("month=2027-01", otherKey)).body.budgets, []);
-    for (const [query, code] of [["month=2027-1", 400], ["month=2027-01&budget=x", 400], ["month=2027-01&owner=1", 400], [`month=2027-01&budget=${randomUUID()}`, 404]] as const) assert.equal((await get(query)).status, code, query);
+    for (const [query, code] of [["month=2027-1", 400], ["month=0000-05", 400], ["month=2027-01&budget=x", 400], ["month=2027-01&owner=1", 400], [`month=2027-01&budget=${randomUUID()}`, 404]] as const) assert.equal((await get(query)).status, code, query);
 
     const writer = await f.connect(writeKey), reader = await f.connect(readKey);
     const run = async (client: typeof writer, name: string, args: Record<string, unknown>) => {

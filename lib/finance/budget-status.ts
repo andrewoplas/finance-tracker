@@ -13,7 +13,8 @@ const cents = z.number().int();
 const totals = { spent: cents, to_check: cents, count: z.number().int() };
 const budgetRow = z.object({
   id: z.string(), name: z.string(), period: z.enum(["monthly", "yearly"]), amount: cents,
-  from_month: z.string(), tag_ids: z.array(z.string()), words: z.array(z.string()), ...totals,
+  /** Month the current amount and rule began, and the budget's first month. */
+  from_month: z.string(), starts: z.string(), tag_ids: z.array(z.string()), words: z.array(z.string()), ...totals,
 });
 const budgetEntry = z.object({
   id: z.string(),

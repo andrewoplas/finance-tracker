@@ -4,11 +4,11 @@ import { demoTags } from "./demo";
 
 const id = (n: number) => `70000000-0000-4000-8000-00000000000${n}`;
 const budget = (n: number, name: string, amount: number, tag_ids: string[], words: string[], period: "monthly" | "yearly" = "monthly") =>
-  ({ id: id(n), name, period, amount: amount * 100, from_month: "2026-01", tag_ids, words, spent: 0, to_check: 0, count: 0 });
+  ({ id: id(n), name, period, amount: amount * 100, from_month: "2026-01", starts: "2026-01", tag_ids, words, spent: 0, to_check: 0, count: 0 });
 const demoBudgets: SpendingBudget[] = [
   budget(1, "Trips", 40000, [], ["flight"], "yearly"),
   budget(2, "Groceries", 6000, [], ["groceries", "market"]),
-  budget(3, "Eating out", 6000, [demoTags[0].id], []),
+  budget(3, "Eating out", 3000, [demoTags[0].id], []),
   budget(4, "Transportation", 750, [demoTags[1].id], []),
 ];
 

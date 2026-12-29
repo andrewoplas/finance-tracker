@@ -13,7 +13,7 @@ Named monthly or yearly budgets, on the Budget page, Today, the REST API, MCP an
 
 ## Changes over time
 
-`spending_budget_versions` holds amount, period, rule and order per start month. A month uses the latest version that had started by then, so a change never rewrites an earlier month. `save_spending_budget` and `archive_spending_budget` are the only writes, and both refuse to change a month already past. Renaming applies everywhere.
+`spending_budget_versions` holds amount, period, rule and order per start month. A month uses the latest version that had started by then, so a change never rewrites an earlier month. Changes already set for a later month stay too. `save_spending_budget` and `archive_spending_budget` are the only writes. Neither changes an existing budget in a month already past. A new budget may start in a past month, for one entered late; it goes last, so it only takes spending no other budget had. Renaming applies everywhere.
 
 ## API
 

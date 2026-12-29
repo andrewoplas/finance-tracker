@@ -1540,6 +1540,18 @@ button.ql-chip:hover { box-shadow:inset 0 0 0 1px var(--app-line-strong); }
 .bud-outside-row:hover { background:var(--app-hover); }
 .bud-outside-row>:first-child { flex:1; }
 .bud-hint { margin:8px 22px 0; color:var(--app-muted); font-size:12.5px; }
+/* Wallets: yearly amounts under the monthly budgets */
+.bud-wallets { margin-top:34px; }
+.bud-wallets-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; }
+.bud-wallets-head h2 { margin:0; font-size:22px; font-weight:800; letter-spacing:-.5px; }
+.bud-wallets-head p { margin:2px 0 0; color:var(--app-muted); font-size:13px; }
+.bud-wallets-head .txe-btn { flex:none; }
+.bud-big { grid-column:1/-1; margin:2px 0 0; color:var(--app-muted); font-size:13px; }
+.bud-big button { min-height:40px; padding:0 4px; color:var(--app-ink); font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+.bud-rule { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 44px; gap:8px; margin-bottom:8px; }
+.bud-rule select,.bud-rule input { min-width:0; min-height:44px; padding:6px 10px; border:1px solid var(--app-line-strong); border-radius:10px; background:var(--app-card); color:var(--app-ink); font-size:14px; }
+.bud-rule .bud-menu { width:44px; height:44px; }
+.bud-edit-tags>small { display:block; margin-top:6px; }
 .bud-dialog { grid-template-columns:minmax(0,1fr); max-height:90dvh; overflow-y:auto; border-radius:22px; background:var(--app-card); color:var(--app-ink); }
 .bud-dialog [data-slot=dialog-header] { padding-right:28px; text-align:left; }
 .bud-dialog [data-slot=dialog-close] { display:grid; place-items:center; width:36px; height:36px; top:14px; right:14px; border-radius:50%; background:var(--app-soft); }
@@ -1551,7 +1563,7 @@ button.ql-chip:hover { box-shadow:inset 0 0 0 1px var(--app-line-strong); }
 .bud-edit-tags { min-width:0; margin:0; padding:0; border:0; }
 .bud-edit-tags legend { margin-bottom:6px; font-size:13px; font-weight:600; }
 @media (max-width:767px) {
- .bud-move select { font-size:16px; }
+ .bud-move select,.bud-rule select,.bud-rule input { font-size:16px; }
  .bud-outside-row { padding-inline:16px; }
  .bud-hint { margin-inline:16px; }
 }

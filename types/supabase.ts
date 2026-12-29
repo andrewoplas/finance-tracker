@@ -1146,6 +1146,8 @@ export type Database = {
           tag_ids: string[]
           words: string[]
           created_at: string
+          category_ids: string[]
+          more_rules: Json
         }
         Insert: {
           budget_id: string
@@ -1157,6 +1159,8 @@ export type Database = {
           tag_ids?: string[]
           words?: string[]
           created_at?: string
+          category_ids?: string[]
+          more_rules?: Json
         }
         Update: {
           budget_id?: string
@@ -1168,6 +1172,8 @@ export type Database = {
           tag_ids?: string[]
           words?: string[]
           created_at?: string
+          category_ids?: string[]
+          more_rules?: Json
         }
         Relationships: [
           {
@@ -1186,6 +1192,7 @@ export type Database = {
           name: string
           archived_from: string | null
           created_at: string
+          kind: "budget" | "wallet"
         }
         Insert: {
           id?: string
@@ -1193,6 +1200,7 @@ export type Database = {
           name: string
           archived_from?: string | null
           created_at?: string
+          kind?: "budget" | "wallet"
         }
         Update: {
           id?: string
@@ -1200,6 +1208,7 @@ export type Database = {
           name?: string
           archived_from?: string | null
           created_at?: string
+          kind?: "budget" | "wallet"
         }
         Relationships: [
           {
@@ -1644,6 +1653,7 @@ export type Database = {
       archive_spending_budget: { Args: { p_id: string }; Returns: string }
       budget_link_status: { Args: { p_token: string }; Returns: Json }
       budget_month_status: { Args: { p_owner: string; p_month: string; p_entries?: boolean }; Returns: Json }
+      budget_rule_fits: { Args: { p_tags: string[]; p_words: string[]; p_entry_tags: string[]; p_description: string }; Returns: boolean }
       checkpoint_ai_sms: { Args: { p_token: string; p_request_id: string; p_hash: string; p_lease: string; p_action: string; p_state?: Json }; Returns: Json }
       commit_financial_operation: { Args: { request_id: string; operation: Json }; Returns: Json }
       dashboard_month_payload: { Args: { p_month: string; p_today: string; p_view?: string }; Returns: Json }

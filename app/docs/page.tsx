@@ -51,6 +51,7 @@ const spendingExample = String.raw`GET https://finance.andrewoplas.com/api/v1/sp
   "through": "2026-12-18",
   "expenses": "12345.60",
   "count": 42,
+  "income": "45000.00",
   "currency": "PHP",
   "formatted": "₱12,345.60"
 }`
@@ -163,14 +164,14 @@ export default function DocsPage() {
           </section>
           <section id="spending">
             <h2>Set up a widget link</h2>
-            <p>A widget link shows your totals without an API key, for a Home Screen widget, a shortcut or a dashboard. One link opens two addresses: this month’s spending at <code>/api/v1/spending</code>, and what is left in each budget and wallet at <code>/api/v1/budgets</code>. Anyone with the link sees those totals and the budget names, never your entries, so keep it private.</p>
+            <p>A widget link shows your totals without an API key, for a Home Screen widget, a shortcut or a dashboard. One link opens two addresses: this month’s spending and income at <code>/api/v1/spending</code>, and what is left in each budget and wallet at <code>/api/v1/budgets</code>. Anyone with the link sees those totals, including your income, and the budget names, never your entries, so keep it private.</p>
             <ol className="list-decimal space-y-3 pl-5 marker:font-semibold">
               <li>Open <Link href="/dashboard/settings?tab=connections#spending-link" prefetch={false}>Settings → Connections → Widget links</Link>, name the link and choose <strong>Create link</strong>.</li>
               <li>Copy the address your widget needs when it appears. It is shown only once. If the link may have leaked, revoke it in Settings and create a new one.</li>
             </ol>
-            <h3 className="text-lg font-semibold">This month’s spending</h3>
+            <h3 className="text-lg font-semibold">This month’s spending and income</h3>
             <pre className="overflow-x-auto rounded-xl border bg-muted p-4 text-sm" tabIndex={0} aria-label="Example spending link response"><code>{spendingExample}</code></pre>
-            <p>The total counts this month’s expenses up to today in Manila time, the same way the monthly report counts spending: reversed entries and collections are left out, and installments billed this month count by their bill.</p>
+            <p><code>expenses</code> counts this month’s expenses up to today in Manila time, the same way the monthly report counts spending: reversed entries and collections are left out, and installments billed this month count by their bill. <code>income</code> counts income up to today the same way: transfers between your accounts and money people paid you back are left out, and it is <code>0.00</code> when there is none. <code>count</code> and <code>formatted</code> cover expenses only.</p>
             <h3 id="budgets-widget" className="scroll-mt-6 text-lg font-semibold">Budgets and wallets</h3>
             <p>Use the same link token and change <code>spending</code> to <code>budgets</code> in the address.</p>
             <pre className="overflow-x-auto rounded-xl border bg-muted p-4 text-sm" tabIndex={0} aria-label="Example budgets link response"><code>{budgetsWidget}</code></pre>
@@ -179,7 +180,7 @@ export default function DocsPage() {
             </dl>
             <p>It always shows the current month, so a budget appears once its first month begins. Until then the lists are empty.</p>
             <h3 className="text-lg font-semibold">Plain text and limits</h3>
-            <p>Add <code>?format=text</code> to either address. Spending returns only the amount, such as <code>₱12,345.60</code>. Budgets returns one line each, such as <code>Eating out: ₱5,800.00 left</code>. The two addresses share a limit of 60 requests a minute and 2,000 a day. Past it you get a 429, and a wrong or revoked link gets a 404.</p>
+            <p>Add <code>?format=text</code> to either address. Spending returns only the expense total, such as <code>₱12,345.60</code>. Budgets returns one line each, such as <code>Eating out: ₱5,800.00 left</code>. The two addresses share a limit of 60 requests a minute and 2,000 a day. Past it you get a 429, and a wrong or revoked link gets a 404.</p>
           </section>
           <section id="workspace">
             <h2>Use the app</h2>

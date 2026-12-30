@@ -46,7 +46,7 @@ A wallet is a budget row with `kind: "wallet"`: a yearly amount for several kind
 
 ## Widget link
 
-Create one in Settings → Connections → Widget links. The same token opens `GET /api/v1/budgets/<link>` (budgets and wallets) and `GET /api/v1/spending/<link>` (the month's total). Neither needs a header:
+Create one in Settings → Connections → Widget links. The same token opens `GET /api/v1/budgets/<link>` (budgets and wallets) and `GET /api/v1/spending/<link>` (the month's expenses and income). Neither needs a header:
 
 ```json
 { "month": "2027-01", "through": "2027-01-15", "currency": "PHP",
@@ -56,7 +56,7 @@ Create one in Settings → Connections → Widget links. The same token opens `G
   "yearly_wallets": [{ "name": "You", "period": "yearly", "amount": "150000.00", "spent": "3000.00", "left": "147000.00", "left_if_even": "143835.62", "…": "the same other fields" }] }
 ```
 
-`state` is `on_track`, `close` (80% or more) or `over`; `left` is negative when over. `?format=text` returns one line per budget, then one per wallet. The link shows names and totals only, never entries, and allows 60 requests a minute and 2,000 a day across both addresses (429 past that). Revoking it turns off both; a wrong or revoked link gets 404. The examples on `/docs` come from `lib/finance/docs-examples.ts`, which uses the same code as this route.
+`state` is `on_track`, `close` (80% or more) or `over`; `left` is negative when over. `?format=text` returns one line per budget, then one per wallet. The link shows names and totals only, including the month's income at the spending address, never entries, and allows 60 requests a minute and 2,000 a day across both addresses (429 past that). Revoking it turns off both; a wrong or revoked link gets 404. The examples on `/docs` come from `lib/finance/docs-examples.ts`, which uses the same code as this route.
 
 ## Release
 

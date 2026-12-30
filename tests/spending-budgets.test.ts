@@ -6,7 +6,7 @@ import { financeRestApi } from "../lib/api/finance-api";
 import type { BudgetMonth } from "../lib/finance/budget-status";
 import { monthlyReport, type LedgerEntry } from "../lib/finance/core";
 
-import { food, sports, motorcycle, trip, apparel, theirs, card, as, shift, setup, rules, withRules } from "./fixtures/budget-db";
+import { apparel, as, card, food, motorcycle, rules, setup, shift, sports, theirs, trip, withRules } from "./fixtures/budget-db";
 
 test("budget rules: each entry lands in at most one budget, the first that fits", async () => {
   const f = await withRules();
@@ -300,6 +300,41 @@ test("MCP sets budgets: add, one-month change, archive, all through preview then
     assert.deepEqual(archived.value.result, { budget_id: id, archived_from: f.now });
     assert.equal(await budget("Coffee", "2027-01"), undefined);
     await writer.close(); await reader.close(); await stranger.close();
+  } finally { await f.db.close(); }
+});
+
+test("the spending link adds this month's income, counted like the monthly report", async () => {
+  const f = await setup();
+  try {
+    const token = `ft_link_${"7".repeat(64)}`, income = { type: "income", category_id: null };
+    await as(f.db, owner, () => f.db.query("select manage_spending_link('create',$1::jsonb)", [JSON.stringify({ label: "W", token_hash: createHash("sha256").update(token).digest("hex") })]));
+    const call = async () => {
+      await f.db.exec("set role anon;");
+      try { return (await f.db.query<{ r: { result: Record<string, unknown> } }>("select spending_link_month_expenses($1) r", [token])).rows[0].r.result; } finally { await f.db.exec("reset role;"); }
+    };
+    const first = `${f.now}-01`;
+    await f.add("Lunch", "100.25", [food], first);
+    assert.deepEqual([(await call()).expenses, (await call()).count, (await call()).income], ["100.25", 1, "0.00"]);
+    await f.add("Pay", "1234.5", [], first, { ...income, review_status: "pending" });
+    await f.add("Old pay", "900", [], `${shift(f.now, -1)}-15`, income);
+    await f.add("Next pay", "800", [], `${shift(f.now, 1)}-01`, income);
+    await f.add("To card", "700", [], first, { type: "transfer", category_id: null, to_account_id: card });
+    const gone = await f.add("Mistake", "60", [], first, income);
+    await f.commit({ action: "reverse", id: gone.id, expected_revision: gone.revision });
+    const lent = await f.add("Lent dinner", "600", [food], first, { attribution: "reimbursable", personal_amount: "0" });
+    const owed = await f.commit({ action: "create_receivable", transaction_id: lent.id, expected_revision: lent.revision, counterparty: "Sam", amount: "600" }) as { id: string; revision: number };
+    await f.commit({ action: "collect_receivable", id: owed.id, expected_revision: owed.revision ?? 1, account_id: bank, amount: "600", date: first });
+    const result = await call();
+    assert.deepEqual(Object.keys(result).sort(), ["count", "expenses", "income", "month", "through"]);
+    assert.deepEqual([result.expenses, result.count, result.income], ["700.25", 2, "1234.50"]);
+    const rows = (await f.db.query<{ entry: LedgerEntry }>("select entry from finance_report_rows where user_id=$1 and report_month=$2", [owner, f.now])).rows.map(r => ({ ...r.entry, amount: String(r.entry.amount), personal_amount: String(r.entry.personal_amount) }));
+    assert.equal(monthlyReport(rows, f.now).income, 123450, "the monthly report agrees");
+    // A payday dated later this month isn't income yet.
+    const last = new Date(Date.UTC(+f.now.slice(0, 4), +f.now.slice(5, 7), 0)).toISOString().slice(0, 10);
+    if (last > String(result.through)) {
+      await f.add("Payday", "500", [], last, income);
+      assert.equal((await call()).income, "1234.50");
+    }
   } finally { await f.db.close(); }
 });
 

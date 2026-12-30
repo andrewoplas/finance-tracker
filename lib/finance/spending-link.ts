@@ -5,6 +5,6 @@ export function formatSpendingTotal(amount: string) {
   return `${amount.startsWith('-') ? '−' : ''}₱${grouped}.${cents.padEnd(2, '0').slice(0, 2)}`;
 }
 
-export type LinkScope = 'spending' | 'budgets';
-/** The public URL for a link token: the month's total, or the month's budgets. */
-export const spendingLinkUrl = (origin: string, token: string, scope: LinkScope = 'spending') => `${origin}/api/v1/${scope}/${token}`;
+export type LinkKind = 'spending' | 'budgets';
+/** A link token's two addresses: the month's total, and budgets with wallets. */
+export const widgetUrl = (origin: string, token: string, kind: LinkKind) => `${origin}/api/v1/${kind}/${token}`;

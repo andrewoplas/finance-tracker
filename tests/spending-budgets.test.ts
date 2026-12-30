@@ -303,7 +303,7 @@ test("MCP sets budgets: add, one-month change, archive, all through preview then
   } finally { await f.db.close(); }
 });
 
-test("widget links: budget names and totals only, one kind of link per address, revocable and rate limited", async () => {
+test("widget links: budget names and totals only, one token for both addresses, revocable and rate limited", async () => {
   const f = await setup();
   try {
     for (const budget of rules(f.now)) await f.save(budget);
@@ -323,13 +323,15 @@ test("widget links: budget names and totals only, one kind of link per address, 
     assert.deepEqual(value.result!.budgets.find(b => b.name === "Eating out"), { name: "Eating out", kind: "budget", period: "monthly", amount: 1000000, spent: 25025, to_check: 0 });
     assert.doesNotMatch(JSON.stringify(value), /Secret lunch|queue|[0-9a-f]{8}-[0-9a-f]{4}/, "no entry names, matching words or ids");
     assert.equal((await call("spending_link_month_expenses", token(1))).result!.expenses, "250.25");
-    // Existing spending links never open budgets, and the other way round.
-    assert.deepEqual(await call("budget_link_status", token(1)), { error: "not_found" });
-    assert.deepEqual(await call("spending_link_month_expenses", token(2)), { error: "not_found" });
+    // Any link opens both addresses, including ones made for the month's total only.
+    assert.deepEqual((await call("budget_link_status", token(1))).result, value.result);
+    assert.equal((await call("spending_link_month_expenses", token(2))).result!.expenses, "250.25");
     assert.deepEqual(await call("budget_link_status", token(7)), { error: "not_found" });
     await f.db.exec("update spending_links set minute_count=60,minute_start=date_trunc('minute',now()) where label='L2'");
     assert.deepEqual(await call("budget_link_status", token(2)), { error: "rate_limited" });
+    assert.deepEqual(await call("spending_link_month_expenses", token(2)), { error: "rate_limited" }, "one limit for both");
     await f.db.exec("update spending_links set revoked_at=now() where label='L2'");
+    assert.deepEqual(await call("spending_link_month_expenses", token(2)), { error: "not_found" }, "revoking turns off both");
     assert.deepEqual(await call("budget_link_status", token(2)), { error: "not_found" });
   } finally { await f.db.close(); }
 });

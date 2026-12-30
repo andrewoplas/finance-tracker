@@ -644,6 +644,9 @@ button:focus-visible,a:focus-visible,summary:focus-visible { outline:2px solid v
 .sms-key-form { padding-bottom:18px; }
 .sms-check { display:flex; align-items:flex-start; gap:10px; font-size:13px; }
 .sms-check input { margin-top:3px; flex-shrink:0; }
+.sms-workspace .notice:has(.widget-address) { display:grid; gap:12px; justify-items:start; }
+.widget-address { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:10px; width:100%; }
+.widget-address .text-button { min-height:44px; margin:0; }
 .sms-secret { width:100%; padding:10px; background:var(--card); color:var(--foreground); border:1px solid var(--border); border-radius:8px; }
 .sms-receipt { border:1px solid var(--border); border-radius:14px; padding:16px; }
 .sms-receipt>summary { display:flex; gap:12px; align-items:center; cursor:pointer; list-style:none; }

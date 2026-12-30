@@ -40,7 +40,7 @@ A wallet is a budget row with `kind: "wallet"`: a yearly amount for several kind
 
 ## Widget link
 
-Settings → Connections → Widget links, choose "Budgets: spent and left". `GET /api/v1/budgets/<link>` needs no header:
+Create one in Settings → Connections → Widget links. The same token opens `GET /api/v1/budgets/<link>` (budgets and wallets) and `GET /api/v1/spending/<link>` (the month's total). Neither needs a header:
 
 ```json
 { "month": "2027-01", "through": "2027-01-15", "currency": "PHP",
@@ -50,7 +50,7 @@ Settings → Connections → Widget links, choose "Budgets: spent and left". `GE
   "yearly_wallets": [{ "name": "You", "period": "yearly", "amount": "150000.00", "spent": "3000.00", "left": "147000.00", "left_if_even": "143835.62", "…": "the same other fields" }] }
 ```
 
-`state` is `on_track`, `close` (80% or more) or `over`; `left` is negative when over. `?format=text` returns one line per budget, then one per wallet. The link shows names and totals only, never entries, allows 60 requests a minute, and each link opens only the kind it was made for.
+`state` is `on_track`, `close` (80% or more) or `over`; `left` is negative when over. `?format=text` returns one line per budget, then one per wallet. The link shows names and totals only, never entries, and allows 60 requests a minute across both addresses. Revoking it turns off both.
 
 ## Release
 

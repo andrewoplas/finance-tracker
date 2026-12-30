@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/supabase';
 import { apiConfigured } from '@/lib/api/anon-rpc';
-import type { LinkScope } from '@/lib/finance/spending-link';
+import type { LinkKind } from '@/lib/finance/spending-link';
 import { logConfigError, logServerError } from '@/lib/server/log-error';
 
 // Anon key, no session: the link token alone selects the owner in the database.
@@ -13,9 +13,9 @@ const headers = {
 const reply = (body: unknown, status: number, extra: Record<string, string> = {}) =>
   Response.json(body, { status, headers: { ...headers, ...extra } });
 
-/** A public GET for one kind of secret link, as JSON or `?format=text`. */
+/** A public GET for a secret link: one of its two addresses, as JSON or `?format=text`. */
 export function linkRoute<Result>({ scope, rpc, unavailable, json, text }: {
-  scope: LinkScope; rpc: 'spending_link_month_expenses' | 'budget_link_status'; unavailable: string;
+  scope: LinkKind; rpc: 'spending_link_month_expenses' | 'budget_link_status'; unavailable: string;
   json: (result: Result) => unknown; text: (result: Result) => string;
 }) {
   return async (request: Request, context: { params: Promise<{ token: string }> }) => {

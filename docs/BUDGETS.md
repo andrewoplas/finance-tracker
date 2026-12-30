@@ -36,7 +36,13 @@ A wallet is a budget row with `kind: "wallet"`: a yearly amount for several kind
   ```
 
   A change lasts until the next one already saved for a later month. For one month only, read the next month first: if its `from_month` is that same month, it already has its own change, so save only the one month; otherwise save the new amount for the month, then the old one from the next. `"move_start": true` moves the first month of a budget that hasn't begun.
-- Stop a budget from this month: `{ "action": "archive_budget", "id": "<budget id>" }`. It can't be undone.
+- A wallet uses the same action with `kind: "wallet"` and `period: "yearly"`. In a change, `category_ids` and `more_rules` stay as they are when left out, and clear when sent empty:
+
+  ```json
+  { "action": "save_budget", "kind": "wallet", "name": "Travel", "amount": "60000", "period": "yearly", "from_month": "2027-01",
+    "tag_ids": ["<tag id>"], "words": [], "category_ids": ["<category id>"], "more_rules": [{ "tag_ids": [], "words": ["airfare"] }] }
+  ```
+- Stop a budget or wallet from this month: `{ "action": "archive_budget", "id": "<budget id>" }`. It can't be undone.
 
 ## Widget link
 
@@ -50,7 +56,7 @@ Create one in Settings → Connections → Widget links. The same token opens `G
   "yearly_wallets": [{ "name": "You", "period": "yearly", "amount": "150000.00", "spent": "3000.00", "left": "147000.00", "left_if_even": "143835.62", "…": "the same other fields" }] }
 ```
 
-`state` is `on_track`, `close` (80% or more) or `over`; `left` is negative when over. `?format=text` returns one line per budget, then one per wallet. The link shows names and totals only, never entries, and allows 60 requests a minute across both addresses. Revoking it turns off both.
+`state` is `on_track`, `close` (80% or more) or `over`; `left` is negative when over. `?format=text` returns one line per budget, then one per wallet. The link shows names and totals only, never entries, and allows 60 requests a minute and 2,000 a day across both addresses (429 past that). Revoking it turns off both; a wrong or revoked link gets 404. The examples on `/docs` come from `lib/finance/docs-examples.ts`, which uses the same code as this route.
 
 ## Release
 

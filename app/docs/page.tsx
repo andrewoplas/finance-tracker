@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { BrandLogo } from '@/components/layout/brand-logo'
+import { budgetChangeExample, walletExample, widgetExample } from '@/lib/finance/docs-examples'
 
 export const metadata: Metadata = {
   title: 'Documentation · Finance Tracker',
@@ -53,6 +54,24 @@ const spendingExample = String.raw`GET https://finance.andrewoplas.com/api/v1/sp
   "currency": "PHP",
   "formatted": "₱12,345.60"
 }`
+
+const budgetsRequest = String.raw`curl --fail-with-body \
+  -H "Authorization: Bearer $FINANCE_API_KEY" \
+  "https://finance.andrewoplas.com/api/v1/app/budgets?month=2027-01"`
+
+const budgetsWidget = `GET https://finance.andrewoplas.com/api/v1/budgets/<your-link-token>
+
+${JSON.stringify(widgetExample, null, 2)}`
+
+const widgetFields = [
+  ['left', 'What remains. It is negative when you are over.'],
+  ['state', 'on_track, close (80% or more used) or over.'],
+  ['percent_used', 'How much of the amount is spent. It can pass 100.'],
+  ['percent_elapsed', 'How much of the month has passed, or of the year for a wallet.'],
+  ['left_if_even', 'Wallets only: what would remain if you spent evenly through the year.'],
+  ['to_check', 'The part of spent that comes from entries you have not checked yet.'],
+  ['formatted', 'The same amounts, ready to show.'],
+]
 
 export default function DocsPage() {
   return (
@@ -116,6 +135,21 @@ export default function DocsPage() {
             <p>Get your account and category IDs from <code>GET /api/v1/app/context</code>. To preview income, send the example below to <code>POST /api/v1/app/preview</code> with the Bearer header and <code>Content-Type: application/json</code>. Replace the placeholders with a new UUID and the receiving account’s ID.</p>
             <pre className="overflow-x-auto rounded-xl border bg-muted p-4 text-sm" tabIndex={0} aria-label="Example income preview body"><code>{incomeExample}</code></pre>
             <p>For an expense, set <code>type</code> to <code>expense</code>, the paying account, and an expense <code>category_id</code>. Use a positive amount for either type. After checking the preview, send its <code>request_id</code>, <code>operation</code> and <code>digest</code> to <code>POST /api/v1/app/commit</code> with a write key. A successful save returns <code>persisted: true</code>.</p>
+            <h3 className="text-lg font-semibold">Read budgets and wallets</h3>
+            <p>This returns what is spent and left in each of your <code>budgets</code> and <code>yearly_wallets</code>, with its ID and the rule that sorts entries into it. A read key is enough.</p>
+            <pre className="overflow-x-auto rounded-xl border bg-muted p-4 text-sm" tabIndex={0} aria-label="Example budgets request"><code>{budgetsRequest}</code></pre>
+            <p>Add <code>&amp;budget=&lt;id&gt;</code> to list the entries counted in one, or <code>&amp;budget=none</code> for spending outside all of them. The amounts and states are the same as in the <a href="#budgets-widget">widget response</a>.</p>
+            <h3 className="text-lg font-semibold">Change a budget or wallet</h3>
+            <p>Send this to <code>POST /api/v1/app/preview</code>, then commit it with a write key. Send every field: copy the ones that stay from the read above. Leave out <code>id</code> to add a new budget.</p>
+            <pre className="overflow-x-auto rounded-xl border bg-muted p-4 text-sm" tabIndex={0} aria-label="Example budget change body"><code>{JSON.stringify(budgetChangeExample, null, 2)}</code></pre>
+            <details className="rounded-xl border p-4">
+              <summary className="cursor-pointer font-semibold">Add a yearly wallet</summary>
+              <p className="my-3">Send <code>kind: wallet</code> each time you add or change one. <code>category_ids</code> limits it to those categories, and an entry that fits any of <code>more_rules</code> also counts. With no tags, words or rules, a wallet only holds entries you pick.</p>
+              <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-sm" tabIndex={0} aria-label="Example wallet body"><code>{JSON.stringify(walletExample, null, 2)}</code></pre>
+            </details>
+            <p>To archive one, send <code>{'{ "action": "archive_budget", "id": "<budget-uuid>" }'}</code> as the operation.</p>
+            <h3 className="text-lg font-semibold">Choose where an entry counts</h3>
+            <p>An entry counts in one place: the one you pick, or else the first matching monthly budget, then the first matching wallet. To pick, add <code>budget</code> to the entry when you create or amend it: a budget or wallet ID, <code>none</code>, or <code>auto</code> to go back to the rules.</p>
             <p>Use the <a href="/finance-api.json">Finance OpenAPI schema</a> for the request fields and response formats. A dedicated expense GPT uses the narrower <a href="/chatgpt-actions.json">expense Actions schema</a>.</p>
             <details className="rounded-xl border p-4">
               <summary className="cursor-pointer font-semibold">Connection errors</summary>
@@ -134,8 +168,18 @@ export default function DocsPage() {
               <li>Open <Link href="/dashboard/settings?tab=connections#spending-link" prefetch={false}>Settings → Connections → Widget links</Link>, name the link and choose <strong>Create link</strong>.</li>
               <li>Copy the address your widget needs when it appears. It is shown only once. If the link may have leaked, revoke it in Settings and create a new one.</li>
             </ol>
+            <h3 className="text-lg font-semibold">This month’s spending</h3>
             <pre className="overflow-x-auto rounded-xl border bg-muted p-4 text-sm" tabIndex={0} aria-label="Example spending link response"><code>{spendingExample}</code></pre>
-            <p>The spending total counts this month’s expenses up to today in Manila time, the same way the monthly report counts spending: reversed entries and collections are left out, and installments billed this month count by their bill. Add <code>?format=text</code> to get only the amount, such as <code>₱12,345.60</code>, or one line per budget and wallet from the budgets address. A link allows 60 requests a minute and 2,000 a day.</p>
+            <p>The total counts this month’s expenses up to today in Manila time, the same way the monthly report counts spending: reversed entries and collections are left out, and installments billed this month count by their bill.</p>
+            <h3 id="budgets-widget" className="scroll-mt-6 text-lg font-semibold">Budgets and wallets</h3>
+            <p>Use the same link token and change <code>spending</code> to <code>budgets</code> in the address.</p>
+            <pre className="overflow-x-auto rounded-xl border bg-muted p-4 text-sm" tabIndex={0} aria-label="Example budgets link response"><code>{budgetsWidget}</code></pre>
+            <dl className="divide-y border-y">
+              {widgetFields.map(([name, description]) => <div key={name} className="grid gap-1 py-3 sm:grid-cols-[10rem_1fr]"><dt><code>{name}</code></dt><dd>{description}</dd></div>)}
+            </dl>
+            <p>It always shows the current month, so a budget appears once its first month begins. Until then the lists are empty.</p>
+            <h3 className="text-lg font-semibold">Plain text and limits</h3>
+            <p>Add <code>?format=text</code> to either address. Spending returns only the amount, such as <code>₱12,345.60</code>. Budgets returns one line each, such as <code>Eating out: ₱5,800.00 left</code>. The two addresses share a limit of 60 requests a minute and 2,000 a day. Past it you get a 429, and a wrong or revoked link gets a 404.</p>
           </section>
           <section id="workspace">
             <h2>Use the app</h2>

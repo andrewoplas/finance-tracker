@@ -38,6 +38,10 @@ Both surfaces call one shared handler (`apiDispatch` in `lib/api/finance-api.ts`
 - On a timeout or 503, retry the identical commit. A replay returns the original result without new rows. Never invent a new `request_id` for an uncertain write.
 - REST limits: JSON bodies up to 100,000 bytes, query parameters exactly as listed (unknown or repeated parameters get 400), and `digest` only on commit. The schema is published at `/finance-api.json` (OpenAPI 3.1, `bearerAuth`), generated from the Zod contracts by `npm run api:schema`.
 
+## Widget links (no API key)
+
+`GET /api/v1/spending/<link>` (this month's total) and `GET /api/v1/budgets/<link>` (budgets and yearly wallets) take a secret link token, `ft_link_` + 64 lowercase hex characters, in the address instead of a key. One token opens both, as JSON or `?format=text`. They are read-only and return names and totals, never entries. Response, limits and errors: [BUDGETS.md](BUDGETS.md#widget-link). Code: `lib/api/link-route.ts`.
+
 ## Expense shorthand (`/api/v1/chatgpt`)
 
 `preview` takes `{"text": "...", "time"?}` and returns the resolved entry plus a `retry` object. `commit` takes that `retry` object unchanged. The contract is unchanged, except that a key is now required:

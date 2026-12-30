@@ -21,7 +21,7 @@ Live: <https://finance.andrewoplas.com> · Synthetic demo (no login): `/demo`
 - **App** at `/dashboard`.
 - **API keys** (Settings → Connections → API keys, read or write scope) for
   assistants and scripts: [docs/API.md](docs/API.md). One key works for
-  - **remote MCP** (Grok) at `/api/mcp/remote` ([docs/MCP.md](docs/MCP.md)),
+  - **remote MCP** (Claude, Grok) at `/api/mcp/remote` ([docs/MCP.md](docs/MCP.md)),
   - the **REST API** at `/api/v1/app` (OpenAPI: `/finance-api.json`),
   - **ChatGPT/Dot expense logging** at `/api/v1/chatgpt`
     ([docs/CHATGPT.md](docs/CHATGPT.md), [docs/DOT-ENDPOINT-SPEC.md](docs/DOT-ENDPOINT-SPEC.md)).

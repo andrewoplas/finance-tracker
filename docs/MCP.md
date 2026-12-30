@@ -5,7 +5,7 @@ The app serves the same seven finance tools over MCP in two separate modes:
 | Mode | Route | Who it is for | Auth | Availability |
 | --- | --- | --- | --- | --- |
 | Local | `/api/mcp` | A client on the same machine as a signed-in app | Cookie session (`auth.getUser()`), bearer rejected | `FINANCE_MCP_LOCAL_ENABLED`, `FINANCE_MCP_LOCAL_ORIGIN` |
-| Remote | `/api/mcp/remote` | An assistant such as Grok | `Authorization: Bearer ft_key_…` API key | Always available with a valid key |
+| Remote | `/api/mcp/remote` | An assistant such as Claude or Grok | `Authorization: Bearer ft_key_…` API key | Always available with a valid key |
 
 Both use the official `@modelcontextprotocol/server` 2.3.1 SDK, serve modern `2026-07-28` discovery and legacy stateless initialization from one endpoint, build a fresh server per request (no MCP session), disable subscriptions, and cap request bodies at 100,000 bytes. Neither mode uses a service-role client.
 
@@ -30,6 +30,10 @@ Remote MCP uses the app's generic **API keys** (`ft_key_…`, Settings → Conne
 1. The route rejects the request unless a browser `Origin` header (if any) equals the request's own origin (403), and the `Authorization` header is `Bearer ft_key_…` (401 with `WWW-Authenticate: Bearer`; one duplicated `Bearer ` prefix is tolerated).
 2. `api_request(key, 'authenticate')` checks the key with the anon key and no session: unknown, revoked or expired → 401, rate limited → 429 with `Retry-After: 60`. Only then does the SDK see the request.
 3. Tools dispatch to `apiDispatch` (`lib/api/finance-api.ts`): reads call `api_request(key, 'context' | 'search' | 'report' | 'budgets' | 'audit', args)`; preview and commit run `financialOperation` (Zod validation, digest), and commit then calls `api_request(key, 'commit', …)`, which needs a write key and runs `commit_financial_operation` as the owner with the JWT claims swapped in and restored.
+
+### Claude setup
+
+On <https://claude.ai/customize/connectors>: **Add → Add custom connector**, server URL `https://<app-host>/api/mcp/remote`, **Sign-in method** API key, paste the `ft_key_…` key, **Send as** `Authorization: Bearer` (it adds the prefix). No OAuth is needed. Not yet tried with a live key. The user-facing steps are at `/docs#connect`.
 
 ### Grok setup (placeholders only)
 

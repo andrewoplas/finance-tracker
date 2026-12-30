@@ -4,14 +4,15 @@ import { BrandLogo } from '@/components/layout/brand-logo'
 
 export const metadata: Metadata = {
   title: 'Documentation · Finance Tracker',
-  description: 'Connect Grok Bot to Finance Tracker through MCP or REST and preview your first transaction.',
+  description: 'Connect Claude or Grok Bot to Finance Tracker through MCP or REST and preview your first transaction.',
 }
 
 const topics = [
-  ['connect', 'Connect Grok Bot'],
+  ['connect', 'Connect your assistant'],
   ['tools', 'Use the finance tools'],
+  ['budgets', 'Set budgets by asking'],
   ['rest', 'Call the REST API'],
-  ['spending', 'Share this month’s spending'],
+  ['spending', 'Set up a widget link'],
   ['workspace', 'Use the app'],
 ] as const
 
@@ -19,7 +20,7 @@ const tools = [
   ['finance_context', 'Find account and category IDs for an entry.'],
   ['finance_search', 'List activity for a month such as 2026-12.'],
   ['finance_report', 'Get monthly totals for income and spending.'],
-  ['finance_budgets', 'See what is spent and left in each budget for a month.'],
+  ['finance_budgets', 'See what is spent and left in each budget and yearly wallet.'],
   ['finance_audit', 'Look up the history of a transaction by ID.'],
   ['finance_preview', 'Check a proposed change before saving it.'],
   ['finance_commit', 'Save the change that was previewed. Requires write access.'],
@@ -62,7 +63,7 @@ export default function DocsPage() {
       </header>
       <div className="my-10">
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Finance documentation</h1>
-        <p className="mt-3 text-muted-foreground">Connect your bot, look up spending, and review an entry before saving it.</p>
+        <p className="mt-3 text-muted-foreground">Connect your assistant, look up spending, set budgets, and review every change before it saves.</p>
       </div>
       <div className="grid gap-10 md:grid-cols-[12rem_minmax(0,1fr)]">
         <nav aria-label="On this page" className="flex flex-wrap content-start gap-x-5 gap-y-3 border-b pb-5 md:flex-col md:border-0">
@@ -70,17 +71,18 @@ export default function DocsPage() {
         </nav>
         <article className="min-w-0 space-y-10 leading-relaxed [&_a]:underline [&_a]:underline-offset-4 [&_code]:break-words [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:tracking-tight [&_section]:scroll-mt-6 [&_section]:space-y-4">
           <section id="connect">
-            <h2>Connect Grok Bot</h2>
-            <p>Use a remote MCP connection to give Grok Bot a set of named finance tools. For a bot that makes HTTP requests directly, follow the <a href="#rest">REST setup</a>.</p>
+            <h2>Connect your assistant</h2>
+            <p>A remote MCP connection gives Claude or Grok Bot a set of named finance tools. For a bot that makes HTTP requests directly, follow the <a href="#rest">REST setup</a>.</p>
             <ol className="list-decimal space-y-3 pl-5 marker:font-semibold">
-              <li><strong>Create a key for the bot.</strong> Open <Link href="/dashboard/settings?tab=connections#api-keys" prefetch={false}>Settings → Connections → API keys</Link>. Choose <strong>Create an API key</strong>, label it “Grok Bot”, and start with <strong>Read only</strong> for reports and previews. Choose <strong>Read and write</strong> only when the bot should be able to change your ledger. Copy the key when it appears. It expires after 90 days and you can revoke it in Settings.</li>
-              <li><strong>Add the connector.</strong> In the Grok Bot desktop app, open <strong>Connect apps → Add a custom connector</strong>. Enter “Finance Tracker” as the name, select <strong>Remote HTTPS</strong>, and use the values below. Replace the placeholder with your Finance key in the connector’s header settings, then choose <strong>Add plugin</strong>.</li>
+              <li><strong>Create a key.</strong> Open <Link href="/dashboard/settings?tab=connections#api-keys" prefetch={false}>Settings → Connections → API keys</Link>. Choose <strong>Create an API key</strong>, label it with your assistant’s name, and start with <strong>Read only</strong> for reports and previews. Choose <strong>Read and write</strong> only when the assistant should be able to change your entries and budgets. Copy the key when it appears. It expires after 90 days and you can revoke it in Settings.</li>
+              <li><strong>In Claude:</strong> open the <a href="https://claude.ai/customize/connectors">connectors page</a> and choose <strong>Add → Add custom connector</strong>. Enter the server URL below. For <strong>Sign-in method</strong>, choose <strong>API key</strong>, paste your key, and send it as <strong>Authorization: Bearer</strong>, which adds “Bearer” for you.</li>
+              <li><strong>In Grok Bot, instead:</strong> in the desktop app, open <strong>Connect apps → Add a custom connector</strong>. Enter “Finance Tracker” as the name, select <strong>Remote HTTPS</strong>, and use the values below. Replace the placeholder with your Finance key in the connector’s header settings, then choose <strong>Add plugin</strong>.</li>
             </ol>
             <dl className="space-y-3 rounded-xl border bg-muted p-4">
               <div><dt className="text-sm text-muted-foreground">Server URL</dt><dd><code>https://finance.andrewoplas.com/api/mcp/remote</code></dd></div>
               <div><dt className="text-sm text-muted-foreground">HTTP header</dt><dd><code>Authorization: Bearer &lt;your-finance-key&gt;</code></dd></div>
             </dl>
-            <p><strong>Test the connection.</strong> Ask Grok Bot, “Use Finance Tracker to show my spending totals for this month.” A successful call to <code>finance_report</code> returns your totals and leaves the ledger untouched. <a href="https://docs.grok.com/grok-bot/mcp">Grok Bot MCP reference</a></p>
+            <p><strong>Test the connection.</strong> Ask, “Use Finance Tracker to show my spending totals for this month.” A successful call to <code>finance_report</code> returns your totals and leaves the ledger untouched. <a href="https://docs.grok.com/grok-bot/mcp">Grok Bot MCP reference</a></p>
             <details className="rounded-xl border p-4">
               <summary className="cursor-pointer font-semibold">Test MCP from a terminal</summary>
               <p className="my-3">Set <code>FINANCE_API_KEY</code> in your shell, then list the available tools. Look for <code>finance_report</code> in the response.</p>
@@ -93,6 +95,18 @@ export default function DocsPage() {
               {tools.map(([name, description]) => <div key={name} className="grid gap-1 py-3 sm:grid-cols-[10rem_1fr]"><dt><code>{name}</code></dt><dd>{description}</dd></div>)}
             </dl>
             <p>For a practice run, ask “Preview a ₱250 lunch expense and show me the account and category. Stop before saving.” For a real purchase, have the bot show you the preview and wait for your approval. To save, send the same request ID and operation with the preview’s digest. If a save times out, retry that exact commit to avoid a duplicate.</p>
+          </section>
+          <section id="budgets">
+            <h2>Set budgets by asking</h2>
+            <p>With a <strong>Read and write</strong> key, your assistant can add, change and archive budgets and yearly wallets. You see a preview first, and nothing changes until you approve it. Try:</p>
+            <ul className="list-disc space-y-2 pl-5">
+              <li>“How much is left in each budget this month?”</li>
+              <li>“Add a ₱1,500 monthly Coffee budget for anything with Starbucks in the name.”</li>
+              <li>“Raise Eating out to ₱12,000 from March.”</li>
+              <li>“Make Eating out ₱15,000 for December only.”</li>
+            </ul>
+            <p>A change lasts until the next one you have already saved, and an existing budget’s past months stay as they were. Archiving stops a budget from this month and can’t be undone, but you can create a new one with the same name.</p>
+            <p>You can do the same by hand on the <Link href="/dashboard?view=analysis" prefetch={false}>Budget page</Link>: choose <strong>New budget</strong>, or open a budget’s <strong>⋯</strong> menu and choose <strong>Change</strong>.</p>
           </section>
           <section id="rest">
             <h2>Call the REST API</h2>
@@ -114,19 +128,19 @@ export default function DocsPage() {
             </details>
           </section>
           <section id="spending">
-            <h2>Share this month’s spending</h2>
-            <p>A spending link returns how much you have spent this month so far, with no API key. Use it in a Home Screen widget, a shortcut or a dashboard. Anyone with the link sees this month’s total and how many expenses make it up, nothing else, so keep it private.</p>
+            <h2>Set up a widget link</h2>
+            <p>A widget link shows your totals without an API key, for a Home Screen widget, a shortcut or a dashboard. One link opens two addresses: this month’s spending at <code>/api/v1/spending</code>, and what is left in each budget and wallet at <code>/api/v1/budgets</code>. Anyone with the link sees those totals and the budget names, never your entries, so keep it private.</p>
             <ol className="list-decimal space-y-3 pl-5 marker:font-semibold">
-              <li>Open <Link href="/dashboard/settings?tab=connections#spending-link" prefetch={false}>Settings → Connections → Spending link</Link>, name the link and choose <strong>Create link</strong>.</li>
-              <li>Copy the link when it appears. It is shown only once. If the link may have leaked, revoke it in Settings and create a new one.</li>
+              <li>Open <Link href="/dashboard/settings?tab=connections#spending-link" prefetch={false}>Settings → Connections → Widget links</Link>, name the link and choose <strong>Create link</strong>.</li>
+              <li>Copy the address your widget needs when it appears. It is shown only once. If the link may have leaked, revoke it in Settings and create a new one.</li>
             </ol>
             <pre className="overflow-x-auto rounded-xl border bg-muted p-4 text-sm" tabIndex={0} aria-label="Example spending link response"><code>{spendingExample}</code></pre>
-            <p>The total counts this month’s expenses up to today in Manila time, the same way the monthly report counts spending: reversed entries and collections are left out, and installments billed this month count by their bill. Add <code>?format=text</code> to get only the amount, such as <code>₱12,345.60</code>. A link allows 60 requests a minute and 2,000 a day.</p>
+            <p>The spending total counts this month’s expenses up to today in Manila time, the same way the monthly report counts spending: reversed entries and collections are left out, and installments billed this month count by their bill. Add <code>?format=text</code> to get only the amount, such as <code>₱12,345.60</code>, or one line per budget and wallet from the budgets address. A link allows 60 requests a minute and 2,000 a day.</p>
           </section>
           <section id="workspace">
             <h2>Use the app</h2>
-            <p>In your workspace, open the add transaction form and type an expense such as <code>lunch 250 Cash</code> under <strong>Quick entry</strong>. Choose <strong>Fill</strong>, check the account, category and date, then save. You can also enter the fields yourself.</p>
-            <p>Find saved entries in <strong>Activity → Transactions</strong>. Open <strong>Activity → To review</strong> for items that need a decision, <strong>Plan</strong> for budgets and recurring payments, or <strong>Review</strong> for monthly reports. <Link href="/demo">Explore the demo</Link>.</p>
+            <p>Type an expense such as <code>lunch 250 Cash</code> in the <strong>What did you spend?</strong> bar, check what it read, then choose <strong>Log it</strong>. For income, or to enter the fields yourself, choose <strong>Add income or fill a form</strong>.</p>
+            <p>Find saved entries in <strong>Activity</strong>, and use its <strong>Needs a look</strong> filter for entries to check. <strong>Budget</strong> holds your budgets and yearly wallets, <strong>Bills</strong> your recurring payments and installments, and <strong>Month wrap-up</strong> your monthly report. <Link href="/demo">Explore the demo</Link>.</p>
           </section>
         </article>
       </div>

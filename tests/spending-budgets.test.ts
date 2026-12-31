@@ -325,7 +325,7 @@ test("the spending link adds this month's income, counted like the monthly repor
     const owed = await f.commit({ action: "create_receivable", transaction_id: lent.id, expected_revision: lent.revision, counterparty: "Sam", amount: "600" }) as { id: string; revision: number };
     await f.commit({ action: "collect_receivable", id: owed.id, expected_revision: owed.revision ?? 1, account_id: bank, amount: "600", date: first });
     const result = await call();
-    assert.deepEqual(Object.keys(result).sort(), ["count", "expenses", "income", "month", "through"]);
+    assert.deepEqual(Object.keys(result).sort(), ["categories", "count", "expenses", "income", "month", "through"]);
     assert.deepEqual([result.expenses, result.count, result.income], ["700.25", 2, "1234.50"]);
     const rows = (await f.db.query<{ entry: LedgerEntry }>("select entry from finance_report_rows where user_id=$1 and report_month=$2", [owner, f.now])).rows.map(r => ({ ...r.entry, amount: String(r.entry.amount), personal_amount: String(r.entry.personal_amount) }));
     assert.equal(monthlyReport(rows, f.now).income, 123450, "the monthly report agrees");
@@ -335,6 +335,39 @@ test("the spending link adds this month's income, counted like the monthly repor
       await f.add("Payday", "500", [], last, income);
       assert.equal((await call()).income, "1234.50");
     }
+  } finally { await f.db.close(); }
+});
+
+test("the spending link splits the month's expenses by tag, each entry once", async () => {
+  const f = await setup();
+  try {
+    const token = `ft_link_${"6".repeat(64)}`, first = `${f.now}-01`;
+    await as(f.db, owner, () => f.db.query("select manage_spending_link('create',$1::jsonb)", [JSON.stringify({ label: "W", token_hash: createHash("sha256").update(token).digest("hex") })]));
+    const call = async () => {
+      await f.db.exec("set role anon;");
+      try { return (await f.db.query<{ r: { result: { expenses: string; count: number; income: string; categories: { name: string; amount: string }[] } } }>("select spending_link_month_expenses($1) r", [token])).rows[0].r.result; } finally { await f.db.exec("reset role;"); }
+    };
+    assert.deepEqual((await call()).categories, []);
+    await f.add("Pay", "9000", [food], first, { type: "income", category_id: null });
+    assert.deepEqual((await call()).categories, [], "income is never a category");
+    await f.add("Lunch", "100.5", [food], first); await f.add("Dinner", "200", [food], first);
+    await f.add("Shirt and grips", "300.5", [apparel, sports], first); // two tags: the first one only
+    await f.add("Mystery", "20", [], first);
+    await f.add("Old", "999", [motorcycle], `${shift(f.now, -1)}-10`);
+    await f.add("Card payment", "50", [food], first, { type: "transfer", category_id: null, to_account_id: card });
+    const result = await call();
+    assert.deepEqual(result.categories, [{ name: "Apparel", amount: "300.50" }, { name: "Food", amount: "300.50" }, { name: "Uncategorized", amount: "20.00" }]);
+    assert.deepEqual([result.expenses, result.count, result.income], ["621.00", 4, "9000.00"]);
+    assert.equal(result.categories.reduce((n, c) => n + Math.round(Number(c.amount) * 100), 0), 62100, "together they are the expenses");
+
+    for (let i = 0; i < 9; i++) {
+      const id = randomUUID();
+      await f.db.query("insert into tags(id,user_id,name) values($1,$2,$3)", [id, owner, `Tag ${i}`]);
+      await f.add(`Buy ${i}`, String(1000 + i), [id], first);
+    }
+    const many = (await call()).categories;
+    assert.deepEqual(many.map(c => c.name), [8, 7, 6, 5, 4, 3, 2, 1].map(i => `Tag ${i}`), "the 8 highest");
+    assert.doesNotMatch(JSON.stringify(many), /Buy|Lunch|[0-9a-f]{8}-/, "no entry names or ids");
   } finally { await f.db.close(); }
 });
 

@@ -40,7 +40,7 @@ Both surfaces call one shared handler (`apiDispatch` in `lib/api/finance-api.ts`
 
 ## Widget links (no API key)
 
-`GET /api/v1/spending/<link>` (this month's expenses and income) and `GET /api/v1/budgets/<link>` (budgets and yearly wallets) take a secret link token, `ft_link_` + 64 lowercase hex characters, in the address instead of a key. One token opens both, as JSON or `?format=text`. They are read-only and return names and totals, including the month's income, never entries. Response, limits and errors: [BUDGETS.md](BUDGETS.md#widget-link). Code: `lib/api/link-route.ts`.
+`GET /api/v1/spending/<link>` (this month's expenses, income and top tags) and `GET /api/v1/budgets/<link>` (budgets and yearly wallets) take a secret link token, `ft_link_` + 64 lowercase hex characters, in the address instead of a key. One token opens both, as JSON or `?format=text`. They are read-only and return names and totals, including the month's income and spending per tag, never entries. Response, limits and errors: [BUDGETS.md](BUDGETS.md#widget-link). Code: `lib/api/link-route.ts`.
 
 ## Expense shorthand (`/api/v1/chatgpt`)
 

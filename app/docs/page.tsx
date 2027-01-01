@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { BrandLogo } from '@/components/layout/brand-logo'
-import { budgetChangeExample, walletExample, widgetExample } from '@/lib/finance/docs-examples'
+import { budgetChangeExample, statsExample, walletExample, widgetExample } from '@/lib/finance/docs-examples'
 
 export const metadata: Metadata = {
   title: 'Documentation · Finance Tracker',
@@ -63,6 +63,10 @@ const budgetsRequest = String.raw`curl --fail-with-body \
 const budgetsWidget = `GET https://finance.andrewoplas.com/api/v1/budgets/<your-link-token>
 
 ${JSON.stringify(widgetExample, null, 2)}`
+
+const statsWidget = `GET https://finance.andrewoplas.com/api/v1/stats/<your-link-token>?month=2026-12
+
+${JSON.stringify(statsExample, null, 2)}`
 
 const widgetFields = [
   ['left', 'What remains. It is negative when you are over.'],
@@ -164,7 +168,7 @@ export default function DocsPage() {
           </section>
           <section id="spending">
             <h2>Set up a widget link</h2>
-            <p>A widget link shows your totals without an API key, for a Home Screen widget, a shortcut or a dashboard. One link opens two addresses: this month’s spending and income at <code>/api/v1/spending</code>, and what is left in each budget and wallet at <code>/api/v1/budgets</code>. Anyone with the link sees those totals, including your income, and the budget names, never your entries, so keep it private.</p>
+            <p>A widget link shows your totals without an API key, for a Home Screen widget, a shortcut or a dashboard. One link opens three addresses: this month’s spending and income at <code>/api/v1/spending</code>, what is left in each budget and wallet at <code>/api/v1/budgets</code>, and the split from the Stats page at <code>/api/v1/stats</code>. Anyone with the link sees those totals for any month or year, and the names of your budgets, tags and income categories, never your entries, so keep it private.</p>
             <ol className="list-decimal space-y-3 pl-5 marker:font-semibold">
               <li>Open <Link href="/dashboard/settings?tab=connections#spending-link" prefetch={false}>Settings → Connections → Widget links</Link>, name the link and choose <strong>Create link</strong>.</li>
               <li>Copy the address your widget needs when it appears. It is shown only once. If the link may have leaked, revoke it in Settings and create a new one.</li>
@@ -179,8 +183,12 @@ export default function DocsPage() {
               {widgetFields.map(([name, description]) => <div key={name} className="grid gap-1 py-3 sm:grid-cols-[10rem_1fr]"><dt><code>{name}</code></dt><dd>{description}</dd></div>)}
             </dl>
             <p>It always shows the current month, so a budget appears once its first month begins. Until then the lists are empty.</p>
+            <h3 id="stats-widget" className="scroll-mt-6 text-lg font-semibold">Stats</h3>
+            <p>Use the same link token with <code>stats</code> in the address. It shows this month, or the period you add: <code>?month=2026-12</code> or <code>?year=2026</code>.</p>
+            <pre className="overflow-x-auto rounded-xl border bg-muted p-4 text-sm" tabIndex={0} aria-label="Example stats link response"><code>{statsWidget}</code></pre>
+            <p><code>spent</code> is split by tag and <code>income</code> by category, biggest first, with the same numbers as the Stats page. An expense with several tags counts once, under its first one, so the groups add up to the total. Unlike the spending address, entries dated later in the period are included.</p>
             <h3 className="text-lg font-semibold">Plain text and limits</h3>
-            <p>Add <code>?format=text</code> to either address. Spending returns only the expense total, such as <code>₱12,345.60</code>. Budgets returns one line each, such as <code>Eating out: ₱5,800.00 left</code>. The two addresses share a limit of 60 requests a minute and 2,000 a day. Past it you get a 429, and a wrong or revoked link gets a 404.</p>
+            <p>Add <code>?format=text</code> to any address. Spending returns only the expense total, such as <code>₱12,345.60</code>. Budgets returns one line each, such as <code>Eating out: ₱5,800.00 left</code>. Stats returns what you spent, then one line per tag, such as <code>Food: ₱6,200.00 (50%)</code>. The three addresses share a limit of 60 requests a minute and 2,000 a day. Past it you get a 429, and a wrong or revoked link gets a 404.</p>
           </section>
           <section id="workspace">
             <h2>Use the app</h2>

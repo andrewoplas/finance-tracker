@@ -5,6 +5,6 @@ export function formatSpendingTotal(amount: string) {
   return `${amount.startsWith('-') ? '−' : ''}₱${grouped}.${cents.padEnd(2, '0').slice(0, 2)}`;
 }
 
-export type LinkKind = 'spending' | 'budgets';
-/** A link token's two addresses: the month's total, and budgets with wallets. */
+export type LinkKind = 'spending' | 'budgets' | 'stats';
+/** A link token's three addresses: the month's total, budgets with wallets, and the Stats split. */
 export const widgetUrl = (origin: string, token: string, kind: LinkKind) => `${origin}/api/v1/${kind}/${token}`;

@@ -46,7 +46,7 @@ A wallet is a budget row with `kind: "wallet"`: a yearly amount for several kind
 
 ## Widget link
 
-Create one in Settings → Connections → Widget links. The same token opens `GET /api/v1/budgets/<link>` (budgets and wallets) and `GET /api/v1/spending/<link>` (the month's expenses and income). Neither needs a header:
+Create one in Settings → Connections → Widget links. The same token opens `GET /api/v1/budgets/<link>` (budgets and wallets), `GET /api/v1/spending/<link>` (the month's expenses and income) and `GET /api/v1/stats/<link>` (the Stats page's split for `?month=` or `?year=`). None needs a header:
 
 ```json
 { "month": "2027-01", "through": "2027-01-15", "currency": "PHP",
@@ -56,8 +56,8 @@ Create one in Settings → Connections → Widget links. The same token opens `G
   "yearly_wallets": [{ "name": "You", "period": "yearly", "amount": "150000.00", "spent": "3000.00", "left": "147000.00", "left_if_even": "143835.62", "…": "the same other fields" }] }
 ```
 
-`state` is `on_track`, `close` (80% or more) or `over`; `left` is negative when over. `?format=text` returns one line per budget, then one per wallet. The link shows names and totals only, including the month's income at the spending address, never entries, and allows 60 requests a minute and 2,000 a day across both addresses (429 past that). Revoking it turns off both; a wrong or revoked link gets 404. The examples on `/docs` come from `lib/finance/docs-examples.ts`, which uses the same code as this route.
+`state` is `on_track`, `close` (80% or more) or `over`; `left` is negative when over. `?format=text` returns one line per budget, then one per wallet. The link shows names and totals only, including the month's income at the spending address and tag and income category names with amounts for any period at the stats address, never entries, and allows 60 requests a minute and 2,000 a day across all three addresses (429 past that). Revoking it turns off all three; a wrong or revoked link gets 404. The examples on `/docs` come from `lib/finance/docs-examples.ts`, which uses the same code as this route.
 
 ## Release
 
-Apply `20261230010000_yearly_wallets.sql` before deploying wallets. The app before it keeps working on the new schema, and the new app without it still shows budgets, but wallets can't be saved. Apply `20261230000000_budget_operations.sql` for budget changes over the API and MCP; until then committing one is refused with "Unsupported operation" and nothing is written. For `20261229000000_spending_budgets.sql`: apply the migration before deploying; until then the Budget page says it needs a database update. The live app keeps working on the new schema. `tag_budgets` is no longer read by the app.
+Apply `20270102000000_widget_link_stats.sql` before deploying the stats address; until then it returns 503 and the other two keep working. Apply `20261230010000_yearly_wallets.sql` before deploying wallets. The app before it keeps working on the new schema, and the new app without it still shows budgets, but wallets can't be saved. Apply `20261230000000_budget_operations.sql` for budget changes over the API and MCP; until then committing one is refused with "Unsupported operation" and nothing is written. For `20261229000000_spending_budgets.sql`: apply the migration before deploying; until then the Budget page says it needs a database update. The live app keeps working on the new schema. `tag_budgets` is no longer read by the app.

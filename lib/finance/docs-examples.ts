@@ -1,4 +1,5 @@
 import { widgetJson } from "./budget-status";
+import { statsWidgetJson } from "./stats-link";
 
 /** Examples on /docs, built from the code that answers the real requests. Amounts are made up. */
 export const widgetExample = widgetJson({
@@ -7,6 +8,12 @@ export const widgetExample = widgetJson({
     { name: "Eating out", kind: "budget", period: "monthly", amount: 1_000_000, spent: 420_000, to_check: 25_000 },
     { name: "Travel", kind: "wallet", period: "yearly", amount: 6_000_000, spent: 1_250_000, to_check: 0 },
   ],
+});
+
+export const statsExample = statsWidgetJson({
+  period: "2026-12",
+  income: { total: "45000.00", groups: [{ name: "Salary", amount: "45000.00" }] },
+  spent: { total: "12400.00", groups: [{ name: "Food", amount: "6200.00" }, { name: "Utilities", amount: "4200.00" }, { name: "No tag", amount: "2000.00" }] },
 });
 
 export const budgetChangeExample = {

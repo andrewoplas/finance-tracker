@@ -40,8 +40,8 @@ export function SpendingLinkWorkspace() {
     try { await navigator.clipboard.writeText(widgetUrl(window.location.origin, token, kind)); setCopied(kind); } catch { setError('Select and copy the link manually.'); }
   }
   return <section className="sms-workspace settings-connection">
-    <SettingsHeading icon="link" title="Widget links" badge="Totals only" description="A private link for a widget or shortcut that can't send an API key. It shows this month's spending and income, and what's left in each budget and wallet." />
-    <p className="muted">Each link has two addresses with the same code: <code>/spending/</code> for the month&apos;s spending and income, and <code>/budgets/</code> for your budgets and wallets. To switch, change that one word in the address. Add <code>?format=text</code> for plain text. Anyone with a link sees these names and totals, including your income, never your entries. Revoke a link to turn off both.</p>
+    <SettingsHeading icon="link" title="Widget links" badge="Totals only" description="A private link for a widget or shortcut that can't send an API key. It shows this month's spending and income, what's left in each budget and wallet, and your stats." />
+    <p className="muted">Each link has three addresses with the same code: <code>/spending/</code> for the month&apos;s spending and income, <code>/budgets/</code> for your budgets and wallets, and <code>/stats/</code> for spending by tag and income by category. To switch, change that one word in the address. Stats shows this month; add <code>?month=2026-12</code> or <code>?year=2026</code> for another period. Add <code>?format=text</code> for plain text. Anyone with a link sees these names and totals for any month or year, including where your income comes from, never your entries. Revoke a link to turn off all three.</p>
     {loadError && <div role="alert" className="notice">{loadError}<button type="button" className="text-button" onClick={load}>Retry</button></div>}
     {!links && !loadError && <p role="status">Loading…</p>}
     {links && links.length > 0 && <ul className="sms-keys">{links.map(link => <li key={link.id}><div><strong>{link.label}</strong><span className="muted">Created {link.created_at.slice(0, 10)}{link.last_used_at ? ` · last used ${link.last_used_at.slice(0, 10)}` : ' · not used yet'}</span></div><button type="button" className="text-button" disabled={busy} onClick={() => revoke(link.id)}>Revoke</button></li>)}</ul>}
@@ -50,7 +50,7 @@ export function SpendingLinkWorkspace() {
       <button className="solid-button" disabled={busy || !label.trim()}>{busy ? 'Working…' : 'Create link'}</button>
     </form>
     {token && <div className="notice"><p>Save this link now. It is shown only once.</p>
-      {([['spending', 'Spending and income'], ['budgets', 'Budgets and wallets']] as const).map(([kind, name]) => <div key={kind} className="widget-address">
+      {([['spending', 'Spending and income'], ['budgets', 'Budgets and wallets'], ['stats', 'Stats']] as const).map(([kind, name]) => <div key={kind} className="widget-address">
         <label className="workflow-field">{name}<input className="sms-secret" readOnly value={widgetUrl(window.location.origin, token, kind)} autoComplete="off" onFocus={event => event.currentTarget.select()}/></label>
         <button type="button" className="text-button" onClick={() => copy(kind)}>{copied === kind ? 'Copied' : 'Copy'}</button>
       </div>)}

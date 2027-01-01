@@ -1668,6 +1668,7 @@ export type Database = {
       review_quick_log: { Args: { p_id: string; p_revision: number; p_action: string; p_confirm_distinct?: boolean }; Returns: Json }
       save_spending_budget: { Args: { p_values: Json }; Returns: string }
       spending_link_month_expenses: { Args: { p_token: string }; Returns: Json }
+      stats_link_totals: { Args: { p_token: string; p_period?: string }; Returns: Json }
       submit_card_sms: { Args: { p_token: string; p_request_id: string; p_sms: string; p_received_at: string }; Returns: Json }
       submit_quick_log: { Args: { p_token: string; p_request_id: string; p_text: string; p_action: string; p_date?: string; p_digest?: string }; Returns: Json }
       validate_workflow_entry: { Args: { entry: Json; actor: string }; Returns: undefined }

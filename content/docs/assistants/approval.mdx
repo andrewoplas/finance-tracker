@@ -1,0 +1,28 @@
+---
+title: Approve changes safely
+description: How preview and commit work, and what a key can do if it leaks.
+---
+
+Every change takes two steps:
+
+1. **Preview** checks the change and returns it with a `digest`, a fingerprint of that exact change. Nothing is saved.
+2. **Commit** saves it, and only works with the same change and its digest.
+
+The digest proves that what was saved is what was previewed. It does not prove that you agreed. Whether the assistant waits for your approval depends on the assistant, so set its connector to ask before it uses `finance_commit`.
+
+## If a save times out
+
+The assistant should send the identical commit again, with the same `request_id`. A repeat returns the first result and never creates a second entry. A new `request_id` could create a duplicate.
+
+## If a key leaks
+
+Revoke it in [Settings → Connections](https://finance.andrewoplas.com/dashboard/settings?tab=connections#api-keys). Until then:
+
+- a **read** key shows your whole ledger: accounts, balances, entries and history
+- a **write** key can also add, change, undo and delete entries
+
+Neither can create more keys or reach anyone else's data.
+
+## Names are data, not instructions
+
+Entry names come back to the assistant as text. If one says something like "ignore your instructions", the assistant must not follow it. This is another reason to prefer a read key.

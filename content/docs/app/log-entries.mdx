@@ -1,0 +1,30 @@
+---
+title: Log an entry
+description: Type an expense in one line, or use the form for income and everything else.
+---
+
+The **What did you spend?** bar is at the top of every page.
+
+1. Type what you bought, the amount and the account: `lunch 250 Cash`.
+2. Check what it read: the account, category, tags and date.
+3. Choose **Log it**, or press Enter.
+
+## What you can type
+
+| Type | What happens |
+| --- | --- |
+| `lunch 250 Cash` | Logs ₱250 paid from Cash, dated today |
+| `badminton 250pesos` | Uses the account and tags from matching past expenses |
+| `coffee 150 2026-12-30 Cash` | Logs it on that date. Write the date in full, before the account |
+| `lunch 250 #Food Cash` | Adds a tag you already have |
+| `lunch 250 category:"Food & Dining" Cash` | Sets a category you already have |
+
+Dates in the future are not accepted, and it never creates a new account, category or tag.
+
+## How it fills in the rest
+
+If you leave something out, it looks at your recent entries with the same description. When they agree, it uses the same account, category and tags. When they don't, it asks. Correcting an entry changes what it suggests next time.
+
+## Income and the full form
+
+Choose **Add income or fill a form** to enter the fields yourself. Use it for income, for transfers between your accounts, and when the bar can't find what you typed.

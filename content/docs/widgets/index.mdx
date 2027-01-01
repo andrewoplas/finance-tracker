@@ -1,0 +1,43 @@
+---
+title: Set up a link
+description: A private web address that shows your totals without an API key.
+---
+
+Use a widget link for a Home Screen widget, a shortcut or a dashboard that can't send an API key.
+
+1. Open [Settings → Connections → Widget links](https://finance.andrewoplas.com/dashboard/settings?tab=connections#spending-link).
+2. Name the link and choose **Create link**.
+3. Copy the address your widget needs. It is shown only once.
+
+## One link, three addresses
+
+The code in the link stays the same. Change one word in the address:
+
+| Address | Shows |
+| --- | --- |
+| [`/api/v1/spending/<link>`](/docs/widgets/spending) | This month's spending and income |
+| [`/api/v1/budgets/<link>`](/docs/widgets/budgets) | What is left in each budget and wallet |
+| [`/api/v1/stats/<link>`](/docs/widgets/stats) | Spending by tag and income by category |
+
+They all start with `https://finance.andrewoplas.com` and return JSON. Add `?format=text` for plain text.
+
+## Keep it private
+
+Anyone with the link can see:
+
+- your totals, including your income and where it comes from
+- the names of your budgets, tags and income categories
+- any past month or year, through the stats address
+
+They never see single entries, and they can't change anything. If a link gets out, revoke it in Settings and create a new one. Revoking turns off all three addresses.
+
+## Limits and errors
+
+The three addresses share a limit of 60 requests a minute and 2,000 a day.
+
+| Status | Meaning |
+| --- | --- |
+| 400 | The address has something extra or wrong after the `?` |
+| 404 | The link is wrong or was revoked |
+| 429 | Too many requests. Try again in a minute |
+| 503 | The totals can't load right now |

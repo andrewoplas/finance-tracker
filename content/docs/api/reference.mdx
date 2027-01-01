@@ -1,0 +1,36 @@
+---
+title: Endpoints
+description: Every REST endpoint, its input and the key it needs.
+---
+
+All paths start with `https://finance.andrewoplas.com/api/v1/app`.
+
+| Endpoint | Input | Returns | Key |
+| --- | --- | --- | --- |
+| `GET /context` | None | Accounts, categories, tags, wallets and today's date | Read |
+| `GET /search` | `month` | Every entry in the month | Read |
+| `GET /report` | `month` | The month's totals, in centavos | Read |
+| `GET /budgets` | `month`, optional `budget` | Spent and left in each budget and wallet | Read |
+| `GET /audit` | `id` | The history of one entry | Read |
+| `POST /preview` | `request_id`, `operation` | The checked change and its `digest` | Read |
+| `POST /commit` | `request_id`, `operation`, `digest` | The saved result | Write |
+
+Send `GET` input in the address and `POST` input as JSON. Unknown or repeated parameters get a 400.
+
+## What `report` returns
+
+| Field | Meaning |
+| --- | --- |
+| `income` | What you earned |
+| `spending` | What you spent |
+| `personal` | Your share of that spending |
+| `recoverable` | The share other people will pay |
+| `collected` | What people paid you back |
+| `net` | Income plus collected, minus spending |
+| `transfers` | Money moved between your accounts |
+| `count` | Number of entries |
+
+## Machine-readable schemas
+
+- [finance-api.json](https://finance.andrewoplas.com/finance-api.json): the whole API in OpenAPI 3.1
+- [chatgpt-actions.json](https://finance.andrewoplas.com/chatgpt-actions.json): only previewing and saving expenses

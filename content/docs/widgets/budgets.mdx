@@ -1,0 +1,68 @@
+---
+title: Budgets and wallets
+description: What is left in each budget this month and each wallet this year.
+---
+
+```bash
+curl "https://finance.andrewoplas.com/api/v1/budgets/<your-link-token>"
+```
+
+```json
+{
+  "month": "2027-01",
+  "through": "2027-01-15",
+  "currency": "PHP",
+  "budgets": [
+    {
+      "name": "Eating out",
+      "period": "monthly",
+      "amount": "10000.00",
+      "spent": "4200.00",
+      "left": "5800.00",
+      "to_check": "250.00",
+      "percent_used": 42,
+      "percent_elapsed": 48,
+      "state": "on_track",
+      "formatted": {
+        "amount": "₱10,000.00",
+        "spent": "₱4,200.00",
+        "left": "₱5,800.00"
+      }
+    }
+  ],
+  "yearly_wallets": [
+    {
+      "name": "Travel",
+      "period": "yearly",
+      "amount": "60000.00",
+      "spent": "12500.00",
+      "left": "47500.00",
+      "to_check": "0.00",
+      "percent_used": 21,
+      "percent_elapsed": 4,
+      "state": "on_track",
+      "left_if_even": "57534.25",
+      "formatted": {
+        "amount": "₱60,000.00",
+        "spent": "₱12,500.00",
+        "left": "₱47,500.00",
+        "left_if_even": "₱57,534.25"
+      }
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `left` | What remains. It is negative when you are over |
+| `state` | `on_track`, `close` (80% or more used) or `over` |
+| `percent_used` | How much of the amount is spent. It can pass 100 |
+| `percent_elapsed` | How much of the month has passed, or of the year for a wallet |
+| `left_if_even` | Wallets only: what would remain if you spent evenly through the year |
+| `to_check` | The part of `spent` from entries you haven't checked yet |
+| `formatted` | The same amounts, ready to show |
+
+It always shows the current month. A budget appears once its first month begins, so the lists can be empty before then.
+
+With `?format=text` you get one line for each, such as `Eating out: ₱5,800.00 left`.

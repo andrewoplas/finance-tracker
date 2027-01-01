@@ -1,0 +1,22 @@
+---
+title: Tools
+description: The seven tools an assistant gets over MCP, and what each one needs.
+---
+
+| Tool | What it does | Input | Key |
+| --- | --- | --- | --- |
+| `finance_context` | Lists your accounts, categories, tags and today's date. Call it first | None | Read |
+| `finance_search` | Lists a month's activity | `month` | Read |
+| `finance_report` | Gives a month's totals | `month` | Read |
+| `finance_budgets` | Shows what is spent and left in each budget and wallet | `month`, optional `budget` | Read |
+| `finance_audit` | Shows the history of one entry | `id` | Read |
+| `finance_preview` | Checks a change without saving it | `request_id`, `operation` | Read |
+| `finance_commit` | Saves the change that was previewed | `request_id`, `operation`, `digest` | Write |
+
+`month` is written as `2026-12`. The tools match the [REST endpoints](/docs/api/reference) one for one, with the same inputs and replies.
+
+## Things to ask
+
+- "How much did I spend on food this month?"
+- "What is left in each budget?"
+- "Preview a ₱250 lunch expense and show me the account and category. Stop before saving."

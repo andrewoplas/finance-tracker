@@ -1,0 +1,55 @@
+---
+title: Record entries
+description: Preview an entry, save it, and correct it later.
+---
+
+## 1. Get the IDs
+
+`GET /context` returns your accounts, categories and tags with their IDs.
+
+## 2. Preview
+
+Send the entry to `POST /preview` with a new UUID as the `request_id`. This one is income:
+
+```json
+{
+  "request_id": "<new-uuid>",
+  "operation": {
+    "action": "create",
+    "entries": [
+      {
+        "type": "income",
+        "account_id": "<account-uuid>",
+        "amount": "350.50",
+        "description": "Freelance payment",
+        "date": "2026-12-07",
+        "report_month": "2026-12"
+      }
+    ]
+  }
+}
+```
+
+For an expense, set `type` to `expense` and add a `category_id`. You can send up to 100 entries at once.
+
+The reply has the checked `operation`, its `digest` and `"persisted": false`. Nothing is saved yet.
+
+## 3. Commit
+
+Send the preview's `request_id`, `operation` and `digest` to `POST /commit`, using a write key. A successful save returns `"persisted": true`.
+
+If it times out, send the identical commit again. The same `request_id` never saves twice.
+
+## Change or remove an entry
+
+Use the same preview and commit steps with one of these operations:
+
+| `action` | What it does | Also send |
+| --- | --- | --- |
+| `amend` | Replaces an entry | `id`, `expected_revision`, and the full `entry` |
+| `reverse` | Removes an entry from your totals | `id`, `expected_revision` |
+| `undo` | Undoes a recorded change | `id`, `expected_audit_id` |
+
+`search` gives each entry's `id` and `revision`. `audit` gives the audit ID to undo. If the entry changed since you read it, the commit is refused, so read it again first.
+
+The [OpenAPI schema](https://finance.andrewoplas.com/finance-api.json) lists every other operation, including installments, shared expenses and imports.

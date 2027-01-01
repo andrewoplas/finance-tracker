@@ -1,0 +1,24 @@
+---
+title: Finance Tracker docs
+description: Log what you spend, ask an assistant about it, and put your totals on a widget.
+---
+
+Finance Tracker keeps your spending, income, budgets and bills in Philippine pesos. Dates follow Manila time.
+
+<Cards>
+  <Card title="Log an entry" href="/docs/app/log-entries">Type "lunch 250 Cash" and press Enter.</Card>
+  <Card title="Connect an assistant" href="/docs/assistants/connect">Let Claude, Grok or ChatGPT read your totals and add entries you approve.</Card>
+  <Card title="Call the REST API" href="/docs/api">Read reports and record entries from a script.</Card>
+  <Card title="Set up a widget link" href="/docs/widgets">Show your totals on a Home Screen without an API key.</Card>
+</Cards>
+
+## Which way in do I need?
+
+| You want to | Use | What it needs |
+| --- | --- | --- |
+| Ask questions in a chat, or log by chatting | [An assistant](/docs/assistants/connect) | An API key |
+| Write a script or an automation | [The REST API](/docs/api) | An API key |
+| Show totals on a widget or dashboard | [A widget link](/docs/widgets) | A secret link, no key |
+| Just look around | [The demo](https://finance.andrewoplas.com/demo) | Nothing. The numbers are made up |
+
+API keys and widget links are both created in [Settings → Connections](https://finance.andrewoplas.com/dashboard/settings?tab=connections), and you can revoke either one there.

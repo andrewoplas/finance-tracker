@@ -1,0 +1,14 @@
+/* Docs only: Fumadocs styles with the app's own colours (its shadcn preset reads the
+ * --background, --primary… tokens from globals.css). Kept out of globals.css so the
+ * app's pages don't download it. Preflight already comes from globals.css. */
+@import "tailwindcss/theme" layer(theme);
+@import "tailwindcss/utilities" layer(utilities) source(none);
+@import "fumadocs-ui/css/shadcn.css";
+@import "fumadocs-ui/css/preset.css";
+@source "../../components/docs";
+@source "./";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Keep "GET /context" and field names on one line in the first column of a table. */
+.prose td:first-child code { white-space:nowrap; }

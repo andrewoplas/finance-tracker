@@ -1,0 +1,54 @@
+---
+title: Connect an assistant
+description: Give Claude, Grok or ChatGPT access to your finances with an API key.
+---
+
+Assistants connect through MCP, a standard way to give a chat assistant a set of named tools. ChatGPT uses Actions instead.
+
+## Create an API key
+
+1. Open [Settings → Connections → API keys](https://finance.andrewoplas.com/dashboard/settings?tab=connections#api-keys) and choose **Create an API key**.
+2. Label it with your assistant's name.
+3. Pick the access. **Read only** covers reports and previews. **Read and write** also lets it save changes.
+4. Copy the key. It is shown only once.
+
+A key lasts 90 days, and you can have 5 at a time. Start with **Read only**: a read key can see everything in your ledger, and a write key can also change it.
+
+## Claude
+
+1. Open Claude's [connectors page](https://claude.ai/customize/connectors) and choose **Add → Add custom connector**.
+2. Enter the server URL: `https://finance.andrewoplas.com/api/mcp/remote`
+3. For **Sign-in method**, choose **API key** and paste your key.
+4. Send it as **Authorization: Bearer**. Claude adds the word "Bearer" for you.
+
+## Grok Bot
+
+1. In the desktop app, open **Connect apps → Add a custom connector**.
+2. Name it "Finance Tracker" and select **Remote HTTPS**.
+3. Enter the server URL: `https://finance.andrewoplas.com/api/mcp/remote`
+4. Add the header `Authorization: Bearer <your-finance-key>`, then choose **Add plugin**.
+
+See the [Grok Bot MCP reference](https://docs.grok.com/grok-bot/mcp) for its own settings.
+
+## ChatGPT
+
+In your GPT's editor, open **Actions** and import one of these schemas. For authentication, choose **API Key → Bearer** and paste your key.
+
+| Schema | What the GPT can do |
+| --- | --- |
+| `https://finance.andrewoplas.com/finance-api.json` | Everything in the [REST API](/docs/api) |
+| `https://finance.andrewoplas.com/chatgpt-actions.json` | Only preview and save expenses |
+
+## Test it
+
+Ask: "Use Finance Tracker to show my spending totals for this month." You should get totals back, and nothing in your ledger changes.
+
+To test MCP from a terminal instead, set `FINANCE_API_KEY` and list the tools. Look for `finance_report` in the reply.
+
+```bash
+curl --fail-with-body https://finance.andrewoplas.com/api/mcp/remote \
+  -H "Authorization: Bearer $FINANCE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```

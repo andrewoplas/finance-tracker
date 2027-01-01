@@ -1,0 +1,94 @@
+---
+title: Budgets
+description: Read what is left, change a budget, and choose where an entry counts.
+---
+
+## Read budgets and wallets
+
+```bash
+curl --fail-with-body \
+  -H "Authorization: Bearer $FINANCE_API_KEY" \
+  "https://finance.andrewoplas.com/api/v1/app/budgets?month=2027-01"
+```
+
+The reply lists `budgets` and `yearly_wallets`. Each one has its `id`, what is spent and left, and the rule that sorts entries into it. The amounts and states are the same as on a [widget link](/docs/widgets/budgets).
+
+- Add `&budget=<id>` to list the entries counted in one.
+- Add `&budget=none` to list spending outside all of them.
+
+## Change a budget
+
+Send this to `POST /preview`, then [commit it](/docs/api/record-entries#3-commit) with a write key:
+
+```json
+{
+  "request_id": "<new-uuid>",
+  "operation": {
+    "action": "save_budget",
+    "id": "<budget-uuid>",
+    "name": "Eating out",
+    "amount": "12000",
+    "period": "monthly",
+    "from_month": "2027-03",
+    "tag_ids": [
+      "<tag-uuid>"
+    ],
+    "words": []
+  }
+}
+```
+
+Send every field. Copy the ones that should stay from the read above. To add a new budget, leave out `id`.
+
+## Add a yearly wallet
+
+Send `"kind": "wallet"` every time you add or change one.
+
+```json
+{
+  "request_id": "<new-uuid>",
+  "operation": {
+    "action": "save_budget",
+    "kind": "wallet",
+    "name": "Travel",
+    "amount": "60000",
+    "period": "yearly",
+    "from_month": "2027-01",
+    "tag_ids": [
+      "<tag-uuid>"
+    ],
+    "words": [],
+    "category_ids": [
+      "<category-uuid>"
+    ],
+    "more_rules": [
+      {
+        "tag_ids": [],
+        "words": [
+          "airfare"
+        ]
+      }
+    ]
+  }
+}
+```
+
+`category_ids` limits the wallet to those categories. An entry that fits any of `more_rules` counts too. A wallet with no tags, words or rules only holds entries you pick.
+
+## Archive one
+
+Use this as the operation. It can't be undone.
+
+```json
+{ "action": "archive_budget", "id": "<budget-uuid>" }
+```
+
+## Choose where an entry counts
+
+Add `budget` to an entry when you create or amend it:
+
+| Value | Meaning |
+| --- | --- |
+| A budget or wallet ID | Count it there |
+| `none` | Keep it outside all budgets |
+| `auto` | Go back to the rules |

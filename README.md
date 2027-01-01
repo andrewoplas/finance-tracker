@@ -56,5 +56,10 @@ After adding one, run `npm run db:types` to regenerate `types/supabase.ts`
 
 ## Docs and history
 
-Current setup guides are in `docs/`. Older plans, handoffs and the one-off
+The public docs at [/docs](https://finance.andrewoplas.com/docs) are MDX pages in `content/docs/`,
+ordered by each folder's `meta.json` and built with [Fumadocs](https://fumadocs.dev) (MIT). Agents get the
+same pages as Markdown: `/llms.txt`, `/llms-full.txt` and `/docs/<page>.md`. `tests/docs-site.test.ts`
+checks links and examples. Update them with any change people or assistants will notice.
+
+Internal setup guides are in `docs/`. Older plans, handoffs and the one-off
 October 2026 SQL are in `archive/` for reference only.

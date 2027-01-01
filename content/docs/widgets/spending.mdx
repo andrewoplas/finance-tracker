@@ -1,0 +1,32 @@
+---
+title: Spending and income
+description: This month's totals so far.
+---
+
+```bash
+curl "https://finance.andrewoplas.com/api/v1/spending/<your-link-token>"
+```
+
+```json
+{
+  "month": "2026-12",
+  "through": "2026-12-18",
+  "expenses": "12345.60",
+  "count": 42,
+  "income": "45000.00",
+  "currency": "PHP",
+  "formatted": "₱12,345.60"
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `expenses` | Spent this month, up to today |
+| `income` | Earned this month, up to today |
+| `count` | Number of expenses |
+| `formatted` | `expenses`, ready to show |
+| `through` | The last day counted, in Manila time |
+
+Transfers, deleted entries and money people paid you back are left out. Card installments count when they are billed.
+
+With `?format=text` you get only the spending total: `₱12,345.60`.

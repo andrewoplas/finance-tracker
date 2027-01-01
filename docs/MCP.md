@@ -33,7 +33,7 @@ Remote MCP uses the app's generic **API keys** (`ft_key_…`, Settings → Conne
 
 ### Claude setup
 
-On <https://claude.ai/customize/connectors>: **Add → Add custom connector**, server URL `https://<app-host>/api/mcp/remote`, **Sign-in method** API key, paste the `ft_key_…` key, **Send as** `Authorization: Bearer` (it adds the prefix). No OAuth is needed. Not yet tried with a live key. The user-facing steps are at `/docs#connect`.
+On <https://claude.ai/customize/connectors>: **Add → Add custom connector**, server URL `https://<app-host>/api/mcp/remote`, **Sign-in method** API key, paste the `ft_key_…` key, **Send as** `Authorization: Bearer` (it adds the prefix). No OAuth is needed. Not yet tried with a live key. The user-facing steps are at `/docs/assistants/connect`.
 
 ### Grok setup (placeholders only)
 

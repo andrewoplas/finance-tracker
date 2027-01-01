@@ -7,7 +7,8 @@ export async function updateSession(request: NextRequest) {
     request,
   })
 
-  if (request.nextUrl.pathname === '/docs') return supabaseResponse
+  // Docs are public, for people and agents: pages, their .md twins and the llms.txt files.
+  if (/^\/(docs(\.md)?|docs\/.*|llms\.txt|llms-full\.txt|llms\.mdx\/.*)$/.test(request.nextUrl.pathname)) return supabaseResponse
 
   // The public Actions/API contracts contain no user data and must be importable
   // without a browser session. The expense endpoints still verify their key.

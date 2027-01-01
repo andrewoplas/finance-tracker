@@ -46,7 +46,7 @@ A wallet is a budget row with `kind: "wallet"`: a yearly amount for several kind
 
 ## Widget link
 
-Create one in Settings → Connections → Widget links. The same token opens `GET /api/v1/budgets/<link>` (budgets and wallets), `GET /api/v1/spending/<link>` (the month's expenses and income) and `GET /api/v1/stats/<link>` (the Stats page's split for `?month=` or `?year=`). None needs a header:
+Create one in Settings → Connections → Widget links. The same token opens `GET /api/v1/budgets/<link>` (budgets and wallets), `GET /api/v1/spending/<link>` (the month's expenses and income) and `GET /api/v1/stats/<link>` (the Stats page's split for `?month=` or `?year=`, see [STATS.md](STATS.md#widget-link)). None needs a header:
 
 ```json
 { "month": "2027-01", "through": "2027-01-15", "currency": "PHP",
@@ -60,4 +60,4 @@ Create one in Settings → Connections → Widget links. The same token opens `G
 
 ## Release
 
-Apply `20270102000000_widget_link_stats.sql` before deploying the stats address; until then it returns 503 and the other two keep working. Apply `20261230010000_yearly_wallets.sql` before deploying wallets. The app before it keeps working on the new schema, and the new app without it still shows budgets, but wallets can't be saved. Apply `20261230000000_budget_operations.sql` for budget changes over the API and MCP; until then committing one is refused with "Unsupported operation" and nothing is written. For `20261229000000_spending_budgets.sql`: apply the migration before deploying; until then the Budget page says it needs a database update. The live app keeps working on the new schema. `tag_budgets` is no longer read by the app.
+`20270102000000_widget_link_stats.sql` (the stats address) was applied to the live project on 2 January 2027. On another database, apply it before deploying; until then that address returns 503 and the other two keep working. Apply `20261230010000_yearly_wallets.sql` before deploying wallets. The app before it keeps working on the new schema, and the new app without it still shows budgets, but wallets can't be saved. Apply `20261230000000_budget_operations.sql` for budget changes over the API and MCP; until then committing one is refused with "Unsupported operation" and nothing is written. For `20261229000000_spending_budgets.sql`: apply the migration before deploying; until then the Budget page says it needs a database update. The live app keeps working on the new schema. `tag_budgets` is no longer read by the app.

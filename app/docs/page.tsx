@@ -194,6 +194,7 @@ export default function DocsPage() {
             <h2>Use the app</h2>
             <p>Type an expense such as <code>lunch 250 Cash</code> in the <strong>What did you spend?</strong> bar, check what it read, then choose <strong>Log it</strong>. For income, or to enter the fields yourself, choose <strong>Add income or fill a form</strong>.</p>
             <p>Find saved entries in <strong>Activity</strong>, and use its <strong>Needs a look</strong> filter for entries to check. <strong>Budget</strong> holds your budgets and yearly wallets, <strong>Bills</strong> your recurring payments and installments, and <strong>Month wrap-up</strong> your monthly report. <Link href="/demo">Explore the demo</Link>.</p>
+            <p>Open <strong>Stats</strong> from the sidebar, or the menu on a phone, to see where your money went and came from in a month or a whole year. Spending is split by tag and income by category. An expense with several tags counts once, under its first one, so the list adds up to the total. In the month view, choose a row to see its entries in Activity. <Link href="/demo/stats">Try Stats in the demo</Link>.</p>
           </section>
         </article>
       </div>

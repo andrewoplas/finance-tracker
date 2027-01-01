@@ -84,5 +84,7 @@ test("the widget shape adds percents and ready-made amounts, and text lists spen
     spent: { total: "12400.00", formatted: "₱12,400.00", groups: [
       { name: "Food", amount: "12390.00", percent: 99.9, formatted: "₱12,390.00" }, { name: "No tag", amount: "10.00", percent: 0.1, formatted: "₱10.00" }] },
   });
+  const exact: LinkStats = { ...stats, spent: { total: "1000.08", groups: [{ name: "Food", amount: "375.03" }] } };
+  assert.match(statsLines(exact), /\(38%\)/, "rounds like the Stats page");
   assert.equal(statsLines(stats), "Spent ₱12,400.00\nFood: ₱12,390.00 (100%)\nNo tag: ₱10.00 (<1%)");
 });

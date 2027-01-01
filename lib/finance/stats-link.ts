@@ -1,3 +1,4 @@
+import { minor } from './core';
 import { isNavigableMonth } from './monthly-navigation';
 import { formatSpendingTotal } from './spending-link';
 import { finePercent, wholePercent } from './stats';
@@ -18,7 +19,7 @@ export function statsPeriod(params: URLSearchParams): { p_period?: string } | nu
 const side = ({ total, groups }: Side) => ({
   total, formatted: formatSpendingTotal(total),
   groups: groups.map(({ name, amount }) => ({
-    name, amount, percent: parseFloat(finePercent(Number(amount), Number(total))), formatted: formatSpendingTotal(amount),
+    name, amount, percent: parseFloat(finePercent(minor(amount), minor(total))), formatted: formatSpendingTotal(amount),
   })),
 });
 
@@ -28,5 +29,5 @@ export const statsWidgetJson = ({ period, income, spent }: LinkStats) =>
 /** "Spent ₱12,345.60", then "Food: ₱6,200.00 (50%)" per tag. Spending only, like the other addresses. */
 export const statsLines = ({ spent }: LinkStats) => [
   `Spent ${formatSpendingTotal(spent.total)}`,
-  ...spent.groups.map(({ name, amount }) => `${name}: ${formatSpendingTotal(amount)} (${wholePercent(Number(amount), Number(spent.total))})`),
+  ...spent.groups.map(({ name, amount }) => `${name}: ${formatSpendingTotal(amount)} (${wholePercent(minor(amount), minor(spent.total))})`),
 ].join('\n');

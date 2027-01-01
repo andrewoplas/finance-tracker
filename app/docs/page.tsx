@@ -168,7 +168,7 @@ export default function DocsPage() {
           </section>
           <section id="spending">
             <h2>Set up a widget link</h2>
-            <p>A widget link shows your totals without an API key, for a Home Screen widget, a shortcut or a dashboard. One link opens three addresses: this month’s spending and income at <code>/api/v1/spending</code>, what is left in each budget and wallet at <code>/api/v1/budgets</code>, and the split from the Stats page at <code>/api/v1/stats</code>. Anyone with the link sees those totals for any month or year, and the names of your budgets, tags and income categories, never your entries, so keep it private.</p>
+            <p>A widget link shows your totals without an API key, for a Home Screen widget, a shortcut or a dashboard. One link opens three addresses: this month’s spending and income at <code>/api/v1/spending</code>, what is left in each budget and wallet at <code>/api/v1/budgets</code>, and the split from the Stats page at <code>/api/v1/stats</code>. Anyone with the link sees those totals, any month or year through Stats, and the names of your budgets, tags and income categories, never your entries, so keep it private.</p>
             <ol className="list-decimal space-y-3 pl-5 marker:font-semibold">
               <li>Open <Link href="/dashboard/settings?tab=connections#spending-link" prefetch={false}>Settings → Connections → Widget links</Link>, name the link and choose <strong>Create link</strong>.</li>
               <li>Copy the address your widget needs when it appears. It is shown only once. If the link may have leaked, revoke it in Settings and create a new one.</li>

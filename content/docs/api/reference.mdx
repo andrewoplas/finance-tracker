@@ -7,7 +7,7 @@ All paths start with `https://finance.andrewoplas.com/api/v1/app`.
 
 | Endpoint | Input | Returns | Key |
 | --- | --- | --- | --- |
-| `GET /context` | None | Accounts, categories, tags, wallets and today's date | Read |
+| `GET /context` | None | Accounts, categories, tags and today's date | Read |
 | `GET /search` | `month` | Every entry in the month | Read |
 | `GET /report` | `month` | The month's totals, in centavos | Read |
 | `GET /budgets` | `month`, optional `budget` | Spent and left in each budget and wallet | Read |
@@ -15,7 +15,9 @@ All paths start with `https://finance.andrewoplas.com/api/v1/app`.
 | `POST /preview` | `request_id`, `operation` | The checked change and its `digest` | Read |
 | `POST /commit` | `request_id`, `operation`, `digest` | The saved result | Write |
 
-Send `GET` input in the address and `POST` input as JSON. Unknown or repeated parameters get a 400.
+Send `GET` input in the address and `POST` input as JSON. Unknown or repeated parameters get a 400. `POST` requests need the header `Content-Type: application/json`.
+
+`context` also has a `wallets` list. Those are older balance wallets, not the yearly wallets in these docs. Yearly wallet IDs come from `/budgets`, under `yearly_wallets`.
 
 ## What `report` returns
 

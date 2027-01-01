@@ -23,14 +23,15 @@ The key decides whose data you get. Never send a user or owner ID: requests with
 | --- | --- |
 | Amounts you send | Text in pesos, such as `"350.50"`, always positive |
 | Amounts in `report` | Whole centavos, so `1234560` is ₱12,345.60 |
-| Amounts in `search` and `budgets` | Text in pesos, such as `"12345.60"` |
+| Amounts in `budgets` | Text in pesos with two decimals, such as `"12345.60"` |
+| Amounts in `search` | Text in pesos, where trailing zeros can be missing, such as `"12345.6"` |
 | Dates | `2026-12-07`, in Manila time |
 | Months | `2026-12` |
 | IDs | UUIDs. Get account, category and tag IDs from `context` |
 
 ## Limits
 
-- 120 requests a minute and 3,000 a day for each key. Each REST request uses two of them: one to check the key and one to answer.
+- 120 requests a minute and 3,000 a day for each key. Most requests count as two: one to check the key and one to answer. A preview counts as one.
 - Request bodies can be up to 100,000 bytes.
 - A month with more than 1,000 entries returns an error instead of partial totals.
 

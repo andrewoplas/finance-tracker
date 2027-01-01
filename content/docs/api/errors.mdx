@@ -13,8 +13,11 @@ Errors are JSON with an `error` message, such as `{ "error": "Valid month requir
 | 404 | No such endpoint, or no such budget in that month | Check the address and the ID |
 | 409 | The change doesn't match its preview, or the entry changed since | Read the entry again, then preview again |
 | 413 | The request is too large | Send fewer entries at once |
-| 422 | The change was refused, or the month has too many entries | Read the message. Nothing was saved |
+| 415 | The body isn't marked as JSON | Add the header `Content-Type: application/json` |
+| 422 | The change was refused, or the month has too many entries | Read the message. If it starts with "Operation rejected", see below |
 | 429 | Too many requests | Wait for the time in the `Retry-After` header |
 | 503 | The service can't answer right now | Try again. For a commit, send the identical request |
 
-After a timeout or a 503 on a commit, keep the same `request_id`. Starting over with a new one can create a duplicate.
+## When you can't tell if a commit saved
+
+After a timeout, a 503, or a 422 that starts with "Operation rejected", the change may or may not have been saved. Send the identical commit again with the same `request_id`. If it was already saved, you get the first result back. Starting over with a new `request_id` can create a duplicate.

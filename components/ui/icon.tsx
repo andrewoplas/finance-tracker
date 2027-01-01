@@ -18,6 +18,7 @@ import { ArrowLeftRight } from "runeicons-react/icons/ArrowLeftRight";
 import { ArrowRight } from "runeicons-react/icons/ArrowRight";
 import { ArrowUpRight } from "runeicons-react/icons/ArrowUpRight";
 import { Calendar } from "runeicons-react/icons/Calendar";
+import { ChartBar } from "runeicons-react/icons/ChartBar";
 import { ChartPie } from "runeicons-react/icons/ChartPie";
 import { Check } from "runeicons-react/icons/Check";
 import { ChevronDown } from "runeicons-react/icons/ChevronDown";
@@ -78,7 +79,7 @@ import { Zap } from "runeicons-react/icons/Zap";
 import { cn } from "@/lib/utils";
 const icons = {
   Activity, Apple, Archive, ArrowDownLeft, ArrowDownToLine, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUpRight,
-  Calendar, ChartPie, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleAlert, CircleCheck,
+  Calendar, ChartBar, ChartPie, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleAlert, CircleCheck,
   CircleDot, CircleQuestionMark, CircleUser, CircleX, Clapperboard, CodeXml, Copy, CreditCard,
   Eye, Flag, Folder, Gift, Globe, Heart, History, House, Info, LayoutGrid, Library, Lock,
   LogIn, LogOut, Mail, Menu, MessageSquare, Moon, Plant, Plus, Puzzle, Receipt, RotateCw, Search, Settings,

@@ -12,6 +12,7 @@ import { BILL_ICON, INCOME_ICON, UNTAGGED_ICON, tagIcon } from "@/lib/finance/ta
 import { dailyAllowance } from "@/lib/finance/budget";
 import { budgetProgress, type BudgetMonth } from "@/lib/finance/budget-status";
 import { entryName } from "@/lib/finance/activity";
+import { statsHref } from "@/lib/finance/stats";
 import { wrapUpHref } from "@/components/layout/nav-items";
 
 export type Upcoming = { id: string; description: string; amount: string; next_date: string; type: string; kind?: "installment" };
@@ -171,6 +172,8 @@ export function TodayView({
         <p className="today-links today-o5">
           {worth ? <span>{worth}</span> : !demo && <Link href="/dashboard/accounts?setup=1">Set your balances to see net worth →</Link>}
           {(worth || !demo) && <span aria-hidden="true"> · </span>}
+          <Link href={statsHref(base, month)}>Stats →</Link>
+          <span aria-hidden="true"> · </span>
           <Link href={wrapUpHref(month, demo)}>Month wrap-up →</Link>
         </p>
       </div>

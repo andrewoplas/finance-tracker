@@ -5,6 +5,7 @@ import { TrendChart } from "./trend-chart";
 import { Icon } from "@/components/ui/icon";
 import { tagIcon, UNTAGGED_ICON } from "@/lib/finance/tag-icon";
 import { monthYearName, wrapUpHeadline, type LooseEnd, type WhereItWent } from "@/lib/finance/wrap-up";
+import { statsHref } from "@/lib/finance/stats";
 import type { monthlyReport } from "@/lib/finance/core";
 
 export type WrapUpReport = Pick<ReturnType<typeof monthlyReport>, "month" | "income" | "collected" | "spending" | "personal" | "recoverable" | "net" | "count">;
@@ -54,7 +55,7 @@ export function WrapUpView({ data, demo = false }: { data: WrapUpData; demo?: bo
       </div>
 
       <section className="app-card wrap-where" aria-labelledby="wrap-where-title">
-        <div className="app-card-head"><h2 id="wrap-where-title">Where it went</h2></div>
+        <div className="app-card-head"><h2 id="wrap-where-title">Where it went</h2><Link className="app-card-link" href={statsHref(base, month)}>See it all →</Link></div>
         {data.where === null ? <p className="app-empty" role="status">Your tags couldn’t load, so this is hidden for now. Refresh to try again.</p>
           : data.where.length ? <ul className="app-list">{data.where.map(row => <li key={row.id ?? "none"}>
           <Link className="app-item wrap-link-row" href={activityHref(row.id ? `tag:${row.id}` : "untagged")}>

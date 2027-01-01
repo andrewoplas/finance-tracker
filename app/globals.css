@@ -1755,3 +1755,31 @@ a.wrap-link-row:hover b { text-decoration:underline; text-underline-offset:3px; 
 }
 .acc-preview { flex-basis:100%; min-height:1.4em; margin:0; font-size:14px; font-variant-numeric:tabular-nums; }
 .acc-preview-note { color:var(--app-muted); }
+
+/* Stats: income and spending for a month or a year, as a labelled pie and a ranked list. */
+.stats .today-hi { font-weight:400; }
+.stats-span { display:inline-flex; gap:2px; padding:3px; border-radius:999px; background:var(--app-soft); }
+.stats-span a { display:inline-flex; align-items:center; min-height:38px; padding:0 14px; border-radius:999px; color:var(--app-muted); font-size:14px; font-weight:650; }
+.stats-span a:hover { color:var(--app-ink); }
+.stats-span a[aria-current] { background:var(--app-card); color:var(--app-ink); }
+.stats-tabs { display:grid; grid-template-columns:1fr 1fr; margin-top:18px; border-bottom:1px solid var(--app-line-strong); }
+.stats-tabs button { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:center; gap:0 8px; min-width:0; min-height:48px; margin-bottom:-1px; padding:10px 6px; border-bottom:3px solid transparent; color:var(--app-muted); font-size:16px; cursor:pointer; }
+.stats-tabs button b { font-weight:700; font-variant-numeric:tabular-nums; }
+.stats-tabs button:hover { color:var(--app-ink); }
+.stats-tabs button[aria-pressed="true"] { border-bottom-color:var(--app-ink); color:var(--app-ink); }
+.stats-grid { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:16px; align-items:start; margin-top:16px; }
+.stats-pie { position:relative; max-width:500px; margin:0 auto; }
+.stats-pie svg { display:block; width:100%; height:auto; overflow:visible; }
+.stats-slice { stroke:var(--app-card); stroke-width:1.5; stroke-linejoin:round; transition:opacity .15s; }
+.stats-pie text { fill:var(--app-ink); font-size:12px; pointer-events:none; }
+.stats-pie-name { font-weight:700; }
+.stats-pie-share { fill:var(--app-muted); font-variant-numeric:tabular-nums; }
+.stats-tip { position:absolute; display:grid; padding:7px 11px; border-radius:12px; background:var(--app-ink); color:var(--app-ink-fg); font-size:13px; text-align:center; white-space:nowrap; pointer-events:none; transform:translate(-50%,-115%); }
+.stats-tip b { font-variant-numeric:tabular-nums; }
+.stats-list { padding-block:8px; }
+.stats-row { grid-template-columns:50px minmax(0,1fr) auto; }
+.stats-badge { padding:4px 0; border-radius:8px; color:#131313; font-size:14px; font-weight:650; text-align:center; font-variant-numeric:tabular-nums; }
+.stats-empty { margin-top:16px; padding:20px 22px; }
+@media(max-width:900px) { .stats-grid { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:800px) { .stats-chart { padding:14px 8px; } .stats-tabs button { flex-direction:column; align-items:center; font-size:15px; } }
+@media(prefers-reduced-motion:reduce) { .stats-slice { transition:none; } }

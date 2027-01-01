@@ -18,9 +18,14 @@ const secondaryItems: { href: string; label: string; icon: IconName }[] = [
 
 function SecondaryNav({ demo, onItemClick }: { demo: boolean; onItemClick?: () => void }) {
   const pathname = usePathname()
+  const month = useSearchParams().get('month')
   const router = useRouter()
+  const statsPath = `${demo ? '/demo' : '/dashboard'}/stats`
+  const stats = <Link className="app-nav-link" href={month ? `${statsPath}?month=${month}` : statsPath} onClick={onItemClick}
+    aria-current={pathname === statsPath ? 'page' : undefined}><Icon className="app-nav-icon" name="ChartBar" size={18} />Stats</Link>
   if (demo) {
     return <div className="app-nav-secondary">
+      {stats}
       <Link className="app-nav-link" href="/demo/accounts" onClick={onItemClick} aria-current={pathname === '/demo/accounts' ? 'page' : undefined}><Icon className="app-nav-icon" name="Wallet" size={18} />Accounts</Link>
       <p className="app-nav-note">Demo with made-up numbers. Nothing is saved.</p>
       <Link className="app-nav-link" href="/login" onClick={onItemClick}><Icon className="app-nav-icon" name="LogIn" size={18} />Sign in</Link>
@@ -31,6 +36,7 @@ function SecondaryNav({ demo, onItemClick }: { demo: boolean; onItemClick?: () =
     router.push('/login')
   }
   return <div className="app-nav-secondary">
+    {stats}
     {secondaryItems.map(item => <Link key={item.href} className="app-nav-link" href={item.href} onClick={onItemClick}
       aria-current={pathname === item.href ? 'page' : undefined}>
       <Icon className="app-nav-icon" name={item.icon} size={18} />{item.label}
@@ -57,12 +63,12 @@ export function Sidebar({ demo = false }: { demo?: boolean }) {
         <Link href={home} aria-label="Finance, go to Today"><BrandLogo /></Link>
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
-            <button type="button" className="app-topbar-menu" aria-label={demo ? 'Demo menu' : 'Accounts, settings and log out'}>
+            <button type="button" className="app-topbar-menu" aria-label={demo ? 'Demo menu' : 'Stats, accounts, settings and log out'}>
               <Icon name="Menu" size={20} />
             </button>
           </SheetTrigger>
           <SheetContent side="right" className="app-sheet w-72 p-0 border-l-0">
-            <SheetTitle className="sr-only">{demo ? 'Demo menu' : 'Accounts and settings'}</SheetTitle>
+            <SheetTitle className="sr-only">{demo ? 'Demo menu' : 'Stats, accounts and settings'}</SheetTitle>
             <SheetDescription className="sr-only">The four main places are in the tab bar at the bottom.</SheetDescription>
             <div className="app-sheet-logo"><BrandLogo /></div>
             <SecondaryNav demo={demo} onItemClick={() => setOpen(false)} />

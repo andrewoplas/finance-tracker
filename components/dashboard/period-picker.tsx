@@ -23,7 +23,11 @@ function MonthLink({ eager = false, ...props }: ComponentProps<typeof Link> & { 
     onTouchStart={() => setIntent(true)} />;
 }
 
-export function PeriodPicker({ month, selectedYear, allowYear = false }: { month: string; selectedYear?: string; allowYear?: boolean }) {
+export function PeriodPicker({ month, selectedYear, allowYear = false, hrefFor }: {
+  month: string; selectedYear?: string; allowYear?: boolean;
+  /** Link for a month (YYYY-MM) or year (YYYY), for pages that don't use the overview's URLs. */
+  hrefFor?: (period: string) => string;
+}) {
   const [year, setYear] = useState(Number(month.slice(0, 4)));
   const [closing, setClosing] = useState(false);
   const [targetMonth, setTargetMonth] = useState(month);
@@ -33,7 +37,7 @@ export function PeriodPicker({ month, selectedYear, allowYear = false }: { month
   const open = search.get("period") === "1" && !closing;
   const label = selectedYear ?? monthLabel(month);
   const previous = selectedYear ? String(Number(selectedYear) - 1) : shiftMonth(month, -1), next = selectedYear ? String(Number(selectedYear) + 1) : shiftMonth(month, 1);
-  const href = (value: string) => value.length === 4 ? yearHref(path, value) : monthHref(path, search.toString(), value);
+  const href = (value: string) => hrefFor ? hrefFor(value) : value.length === 4 ? yearHref(path, value) : monthHref(path, search.toString(), value);
   const validPeriod = (value: string) => isNavigableMonth(value.length === 4 ? `${value}-01` : value);
 
   function setOpen(value: boolean) {
@@ -86,7 +90,7 @@ export function PeriodPicker({ month, selectedYear, allowYear = false }: { month
           <DrawerHeader><div className="entry-sheet-heading">
             <DrawerTitle>Choose period</DrawerTitle>
             <DrawerClose aria-label="Close period picker"><Icon name="X" size={20} /></DrawerClose>
-          </div><DrawerDescription>{allowYear ? "Choose a month or a whole year for the overview." : "Choose a month for this view."}</DrawerDescription></DrawerHeader>
+          </div><DrawerDescription>{allowYear ? "Choose a month or a whole year." : "Choose a month for this view."}</DrawerDescription></DrawerHeader>
           <div className="period-content">
             <label className="workflow-field">Year<input aria-label="Year" type="number"
               min="1900" max="2100" value={year} onChange={event => setYear(Number(event.target.value))} /></label>

@@ -21,3 +21,5 @@ Errors are JSON with an `error` message, such as `{ "error": "Valid month requir
 ## When you can't tell if a commit saved
 
 After a timeout, a 503, or a 422 that starts with "Operation rejected", the change may or may not have been saved. Send the identical commit again with the same `request_id`. If it was already saved, you get the first result back. Starting over with a new `request_id` can create a duplicate.
+
+If you keep getting the same 422, stop. Check `search` for the entry and tell the user.

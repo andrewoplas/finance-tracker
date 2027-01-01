@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { monthlyReport, type LedgerEntry } from "../lib/finance/core";
 import { demoTags, demoWrapUpEntries } from "../lib/finance/demo";
 import {
-  NO_GROUP_COLOR, PIE, SLICE_COLORS, finePercent, monthOfYear, pieSlices, sliceColors, statsBreakdown, statsHref, wholePercent,
+  NO_GROUP_COLOR, PIE, SLICE_COLORS, finePercent, monthOfYear, pieSlices, sliceColors, statsBreakdown, statsHref, labelWidth, wholePercent,
   type StatsEntry, type StatsGroup,
 } from "../lib/finance/stats";
 
@@ -75,6 +75,20 @@ test("pie labels stay inside the drawing and never overlap", () => {
       });
     }
   }
+});
+
+test("long names are shortened to the space beside the pie", () => {
+  for (const name of ["HOUSEHOLD MAINTENANCE", "GROCERIES & HOUSEHOLD", "Gas & Commute Money", "MMMMMMMMMMMMMMM", "家庭用品と食料品の買い物"]) {
+    for (const amounts of [[45, 40, 15], [40, 30, 15, 15], Array(18).fill(1)]) {
+      const pie = group(...amounts);
+      pie.rows.forEach(row => { row.name = name; });
+      for (const { label } of pieSlices(pie)) if (label) {
+        const width = labelWidth(label.text);
+        assert.ok(label.anchor === "start" ? label.x + width <= PIE.width : label.x - width >= 0, `${label.text} at ${label.x}`);
+      }
+    }
+  }
+  assert.equal(pieSlices({ total: 1, rows: [{ id: "a", name: "Food", amount: 1 }] })[0].label?.text, "Food");
 });
 
 test("slices under 2% have no label; the list still shows them", () => {

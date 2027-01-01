@@ -1774,7 +1774,7 @@ a.wrap-link-row:hover b { text-decoration:underline; text-underline-offset:3px; 
 .stats-pie text { fill:var(--app-ink); font-size:12px; pointer-events:none; }
 .stats-pie-name { font-weight:700; }
 .stats-pie-share { fill:var(--app-muted); font-variant-numeric:tabular-nums; }
-.stats-tip { position:absolute; display:grid; padding:7px 11px; border-radius:12px; background:var(--app-ink); color:var(--app-ink-fg); font-size:13px; text-align:center; white-space:nowrap; pointer-events:none; transform:translate(-50%,-115%); }
+.stats-tip { position:absolute; display:grid; padding:7px 11px; border-radius:12px; background:var(--app-ink); color:var(--app-ink-fg); font-size:13px; text-align:center; width:max-content; max-width:190px; overflow-wrap:anywhere; pointer-events:none; transform:translate(-50%,-115%); }
 .stats-tip b { font-variant-numeric:tabular-nums; }
 .stats-list { padding-block:8px; }
 .stats-row { grid-template-columns:50px minmax(0,1fr) auto; }

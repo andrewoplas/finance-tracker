@@ -41,9 +41,10 @@ export function StatsView({ month, year, today, stats, demo = false }: {
     if (next === "income") url.searchParams.set("tab", next); else url.searchParams.delete("tab");
     window.history.replaceState(null, "", url);
   }
-  // Activity shows one month at a time, so a whole year has nowhere to link to.
+  // Activity shows one month at a time, so a whole year has nowhere to link to. The demo's
+  // Activity has its own entries, which only match by tag.
   const rowHref = (id: string | null) => {
-    if (year || (tab === "income" && (demo || !id))) return null;
+    if (year || (tab === "income" && !id) || (demo && (tab === "income" || !id))) return null;
     const filter = tab === "income" ? id : id ? `tag:${id}` : "untagged";
     return `${base}?month=${month}&view=transactions&filter=${filter}`;
   };
@@ -81,7 +82,10 @@ function StatsPie({ group, colors, label }: { group: StatsGroup; colors: string[
   const [active, setActive] = useState<number | null>(null);
   const slices = pieSlices(group);
   const row = active === null ? null : group.rows[active];
-  return <div className="stats-pie" onPointerLeave={() => setActive(null)}>
+  return <div className="stats-pie"
+    // A finger "leaves" when it lifts, so a tap keeps its tooltip until the next tap.
+    onPointerLeave={event => { if (event.pointerType === "mouse") setActive(null); }}
+    onPointerDown={event => { if (!(event.target as Element).closest(".stats-slice")) setActive(null); }}>
     <svg viewBox={`0 0 ${PIE.width} ${PIE.height}`} role="img" aria-label={label}>
       {slices.map((slice, index) => <path key={index} className="stats-slice" d={slice.path} fill={colors[index]}
         opacity={active === null || active === index ? 1 : 0.45}

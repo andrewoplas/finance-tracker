@@ -32,7 +32,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
         .order("report_month").order("entry->>id").range(from, to),
       ROW_CEILING),
     db.from("tags").select("id,name").eq("user_id", user.id).limit(NAME_LIMIT),
-    db.from("categories").select("id,name").eq("user_id", user.id).eq("type", "income").limit(NAME_LIMIT),
+    db.from("categories").select("id,name").eq("user_id", user.id).limit(NAME_LIMIT),
   ]);
   // Without the names everything would look untagged, so show nothing rather than that.
   const named = !tags.error && !categories.error && tags.data.length < NAME_LIMIT && categories.data.length < NAME_LIMIT;

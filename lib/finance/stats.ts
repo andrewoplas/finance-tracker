@@ -70,7 +70,7 @@ export function sliceColors(rows: Pick<StatsRow, "id">[]) {
 }
 
 export const PIE = { width: 360, height: 300, cx: 180, cy: 150, r: 78 };
-const LABEL_HEIGHT = 30, LABEL_MIN_SHARE = 0.02, CHAR_WIDTH = 6.3;
+const LABEL_HEIGHT = 30, LABEL_MIN_SHARE = 0.02;
 
 export type PieSlice = {
   path: string;
@@ -82,6 +82,20 @@ export type PieSlice = {
 
 // Rounded so the server and the browser write the same path.
 const round = (value: number) => Math.round(value * 100) / 100;
+
+/** Generous width of one character in the labels' bold 12px system font. */
+const charWidth = (char: string) =>
+  /[ilj.,'’|! ]/.test(char) ? 4 : /[frt()-]/.test(char) ? 5.5 : /[mwMW@%&…]/.test(char) ? 11.5 : /[A-Z]/.test(char) ? 9
+    : /[\u0000-\u024f]/.test(char) ? 7.5 : 15;
+export const labelWidth = (text: string) => [...text].reduce((sum, char) => sum + charWidth(char), 0);
+
+/** Shortens a name with "…" until it fits. */
+function fitLabel(name: string, room: number) {
+  if (labelWidth(name) <= room) return name;
+  const chars = [...name];
+  while (chars.length > 1 && labelWidth(`${chars.join("").trimEnd()}…`) > room) chars.pop();
+  return `${chars.join("").trimEnd()}…`;
+}
 
 /** Moves labels (top to bottom) apart by as little as possible: a crowded group spreads
  * evenly around where it wants to be, instead of pushing everything one way. */
@@ -135,9 +149,8 @@ export function pieSlices({ total, rows }: StatsGroup): PieSlice[] {
       // Never closer in than its own slice, so the line doesn't cross the text.
       const away = Math.max(34, Math.abs(bend.x - cx) + 10, Math.sqrt(Math.max(0, reach ** 2 - nearest ** 2)) + 12);
       const sign = right ? 1 : -1, x = round(cx + sign * away);
-      const room = Math.floor((width / 2 - away) / CHAR_WIDTH), name = slice.row.name;
       labels.set(slice.row, {
-        text: name.length > room ? `${name.slice(0, room - 1).trimEnd()}…` : name,
+        text: fitLabel(slice.row.name, width / 2 - away),
         x, y: round(y), anchor: right ? "start" : "end",
         line: `M${from.x} ${from.y}Q${bend.x} ${bend.y} ${round(x - sign * 5)} ${round(y)}`,
       });

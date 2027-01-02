@@ -8,6 +8,11 @@ const warning = (operation: { action: string; id?: string }) =>
     : "This adds a new budget from from_month on. Check the year: a past month is allowed and changes what that month shows."
   : operation.action === "archive_budget" ? "The budget stops from this month and can't be brought back; a new one can take its name. Earlier months keep it."
   : "Confirm account, dates, allocation and amount before committing. Ownership and revisions are checked atomically at commit.";
+/**
+ * Whether the database answered and refused, so nothing was saved. Anything else (no code, a dropped
+ * connection, a shutdown, an unreadable reply) leaves it unknown: the save may have gone through.
+ */
+const refused = (code: string) => (/^[0-9A-Z]{5}$/.test(code) && !/^(08|53|57|58|XX)/.test(code)) || /^PGRST[12]/.test(code);
 export type CommitFinancial = (args: {request_id: string; operation: unknown}) => Promise<{data: unknown; error: {code: string; message: string} | null}>;
 export async function financialOperation(action: string, body: unknown, previewDigest: string | null, commit: CommitFinancial) {
   const parsed = requestSchema.safeParse(body);
@@ -41,6 +46,8 @@ export async function financialOperation(action: string, body: unknown, previewD
     operation: payload.operation,
   });
   if (error && !["P0001", "40001"].includes(error.code)) logServerError("finance.operation", error);
+  if (error && !refused(error.code))
+    return json({ error: "Couldn’t confirm that this saved. Send the same request again: it won’t save twice." }, 503);
   if (error)
     return json(
       {

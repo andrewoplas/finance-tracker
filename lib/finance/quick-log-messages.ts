@@ -17,7 +17,7 @@ export const quickLogMessages: Record<string, string> = {
   time_ambiguous: "Use just one time.",
   use_exact_amount_and_full_date: "Write the amount as a plain number (250 or 250.50). Leave the date out for today, or use a full date like 2026-12-05.",
   description_required: "Add what it was for, e.g. “lunch 250”.",
-  unsupported_event: "This logs everyday spending only. For income, transfers or payments, fill in the form instead.",
+  unsupported_event: "This logs everyday spending only. Use the form for income. Transfers and card payments can’t be added here.",
   currency_not_supported: "Only pesos are supported.",
   unauthorized: "You’re signed out. Sign in again to log spending.",
   invalid_input: "Type what you spent, e.g. “lunch 250 Cash”.",
